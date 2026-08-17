@@ -127,17 +127,20 @@ function ChartCard({
     return (
       <div className="card p-4">
         <p className="card-label mb-3">{spec.title}</p>
-        <div className="flex items-center gap-3">
-          <div className="h-[164px] w-[164px] shrink-0">
+        <div className="flex flex-wrap items-center gap-4">
+          {/* The hole is the obvious place for the total, and a thicker ring
+              at this size reads as a chart rather than a coloured hairline. */}
+          <div className="relative h-[200px] w-[200px] shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={slices}
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={40}
-                  outerRadius={72}
-                  paddingAngle={2}
+                  innerRadius={58}
+                  outerRadius={95}
+                  paddingAngle={3}
+                  cornerRadius={5}
                   stroke="var(--surface)"
                   strokeWidth={2}
                   isAnimationActive={false}
@@ -149,22 +152,43 @@ function ChartCard({
                 <Tooltip content={<PillTooltip />} />
               </PieChart>
             </ResponsiveContainer>
+
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+              <span className="tnum text-[28px] font-semibold leading-none tracking-[-0.02em]">
+                {total}
+              </span>
+              <span className="mt-1 text-[10.5px] uppercase tracking-[0.08em] text-muted">
+                {total === 1 ? 'entry' : 'entries'}
+              </span>
+            </div>
           </div>
 
-          <ul className="min-w-0 flex-1 space-y-1.5">
-            {slices.map((s, idx) => (
-              <li key={s.name} className="flex items-center gap-2 text-[12px]">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ background: CHART_COLORS[idx % CHART_COLORS.length] }}
-                />
-                <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                <span className="tnum font-semibold">{s.value}</span>
-                <span className="tnum w-[38px] text-right text-muted">
-                  {total ? Math.round((s.value / total) * 100) : 0}%
-                </span>
-              </li>
-            ))}
+          <ul className="min-w-[150px] flex-1 space-y-2">
+            {slices.map((s, idx) => {
+              const pct = total ? Math.round((s.value / total) * 100) : 0
+              const tone = CHART_COLORS[idx % CHART_COLORS.length]
+              return (
+                <li key={s.name} className="text-[12px]">
+                  <div className="mb-1 flex items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ background: tone }}
+                    />
+                    <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
+                    <span className="tnum font-semibold">{s.value}</span>
+                    <span className="tnum w-[34px] text-right text-muted">{pct}%</span>
+                  </div>
+                  {/* A bar under each row gives the comparison the ring can
+                      only approximate once slices get close in size. */}
+                  <div className="h-[5px] overflow-hidden rounded-full bg-surface-2">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-500"
+                      style={{ width: `${pct}%`, background: tone }}
+                    />
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         </div>
       </div>
