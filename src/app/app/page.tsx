@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Button, Empty, Input, Progress, Select, Tooltip } from 'antd'
+import { Button, Input, Progress, Select, Tooltip } from 'antd'
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -13,15 +13,25 @@ import {
   Timer,
 } from 'lucide-react'
 import { Page } from '@/components/AppShell'
+import { ProfileCard } from '@/components/ProfileCard'
+import {
+  GoalFigure,
+  IntervalLadder,
+  RevisionFigure,
+  TasksFigure,
+} from '@/components/figures/Figures'
+import { useToast } from '@/hooks/useToast'
 import { StreakHeatmap } from '@/components/StreakHeatmap'
 import { TaskRow } from '@/components/TaskRow'
 import {
   useDayMarks,
+  useDistractions,
   useFocusSessions,
   useGoals,
   useNotices,
   useRevisionItems,
   useSettings,
+  useBadges,
   useTaskCompletions,
   useTasks,
   useTrackerEntries,
@@ -37,6 +47,8 @@ import { dueCount } from '@/domain/revision'
 import { findDayMark, tasksForDate, toggleDayMark } from '@/domain/today'
 import { DAY_MARK_LABELS, type Priority, type TaskType } from '@/lib/types'
 import { NoticeStrip } from '@/components/NoticeStrip'
+import { DeadlinesCard } from '@/components/dashboard/DeadlinesCard'
+import { WeekCard } from '@/components/dashboard/WeekCard'
 
 /**
  * Home.
@@ -56,6 +68,8 @@ export default function DashboardPage() {
   const dayMarks = useDayMarks()
   const xpEvents = useXpEvents()
   const trackerEntries = useTrackerEntries()
+  const badges = useBadges()
+  const distractions = useDistractions()
 
   const date = today(settings.dayStartHour)
   const dayTasks = useMemo(
@@ -85,17 +99,26 @@ export default function DashboardPage() {
   const goalCtx = { completions, sessions, trackerEntries, dayStartHour: settings.dayStartHour }
 
   const done = dayTasks.filter((t) => t.status === 'done').length
+  const toast = useToast()
 
   return (
     <Page
-      title={greeting()}
+      title={`${greeting()}${settings.displayName.trim() ? `, ${settings.displayName.trim()}` : ''}`}
       subtitle={prettyDate(date)}
       actions={
         <div className="flex items-center gap-2">
           <OfficeDayButton
             marked={!!mark}
             label={mark ? DAY_MARK_LABELS[mark.kind] : 'Mark office day'}
-            onToggle={() => toggleDayMark(dayMarks, date, 'office')}
+            onToggle={async () => {
+              const wasMarked = !!mark
+              await toggleDayMark(dayMarks, date, 'office')
+              toast.success(
+                wasMarked
+                  ? 'Office day removed — today counts again'
+                  : "Office day marked — your streak won't break today",
+              )
+            }}
           />
           <LevelChip level={level.level} xp={level.xp} progress={level.progress} />
         </div>
@@ -114,13 +137,24 @@ export default function DashboardPage() {
       <NoticeStrip notices={notices} today={date} />
 
       <div className="grid gap-4 lg:grid-cols-3">
+        <ProfileCard
+          name={settings.displayName}
+          level={level}
+          streak={streak.current}
+          longest={streak.longest}
+          badgeKeys={badges.map((b) => b.key)}
+          focusToday={formatMinutes(todayMinutes)}
+        />
+
         <TimerCard minutes={todayMinutes} sessions={sessionsToday} />
 
-        <div className="card p-4 lg:col-span-2">
+        <DeadlinesCard notices={notices} today={date} />
+
+        <div className="card p-4 lg:col-span-2" data-tone="pink">
           <div className="card-label mb-2 flex items-center gap-2">
             Today
             <span className="flex-1" />
-            <span className="chip bg-primary-soft text-primary">
+            <span className="chip bg-primary-soft text-primary-soft-fg">
               {done} of {dayTasks.length || 0} done
             </span>
           </div>
@@ -139,17 +173,9 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <SummaryCard
-          icon={<RotateCcw size={15} />}
-          tone="info"
-          label="Revision due"
-          value={revisionDue}
-          hint={revisionDue ? 'items waiting for review' : 'nothing due — nicely kept up'}
-          href="/app/revision"
-          cta="Start reviewing"
-        />
+        <RevisionCard due={revisionDue} intervals={settings.revisionIntervals} />
 
-        <div className="card p-4 lg:col-span-2">
+        <div className="card p-4 lg:col-span-2" data-tone="green">
           <div className="card-label mb-3 flex items-center gap-2">
             <Flame size={13} /> Streak
             <span className="flex-1" />
@@ -171,30 +197,35 @@ export default function DashboardPage() {
           )}
         </div>
 
-        <div className="card p-4 lg:col-span-3">
+        <WeekCard
+          activity={activity}
+          distractions={distractions}
+          today={date}
+          dayStartHour={settings.dayStartHour}
+        />
+
+        <div className="card p-4 lg:col-span-3" data-tone="yellow">
           <div className="card-label mb-3 flex items-center gap-2">
             Goals
             <span className="flex-1" />
-            <Link href="/app/goals" className="text-[11px] font-medium text-primary hover:underline">
+            <Link href="/app/goals" className="text-[11px] font-medium text-primary-soft-fg hover:underline">
               All goals →
             </Link>
           </div>
 
           {activeGoals.length === 0 ? (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={
-                <span className="text-[13px] text-muted">
-                  No active goals. Set one and the dashboard tracks your pace against it.
-                </span>
-              }
-            >
+            <div className="flex flex-col items-center gap-3 py-6 text-center">
+              <GoalFigure size={104} />
+              <p className="max-w-[42ch] text-[13px] text-muted">
+                No active goals yet. Set one and the dashboard will tell you honestly whether
+                you're on pace.
+              </p>
               <Link href="/app/goals">
                 <Button type="primary" size="small" shape="round">
                   Create a goal
                 </Button>
               </Link>
-            </Empty>
+            </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-3">
               {activeGoals.map((g) => {
@@ -314,10 +345,7 @@ function TimerCard({ minutes, sessions }: { minutes: number; sessions: number })
   const [label, setLabel] = useState('')
 
   return (
-    <div
-      className="card p-4"
-      style={{ backgroundImage: 'linear-gradient(150deg, var(--info-soft), var(--surface) 72%)' }}
-    >
+    <div className="card p-4" data-tone="blue">
       <div className="card-label mb-2 flex items-center gap-2">
         <span
           className={`h-2 w-2 rounded-full bg-info ${session ? 'animate-softPulse' : 'opacity-40'}`}
@@ -367,32 +395,40 @@ function TimerCard({ minutes, sessions }: { minutes: number; sessions: number })
   )
 }
 
-function SummaryCard({
-  icon,
-  label,
-  value,
-  hint,
-  href,
-  cta,
-}: {
-  icon: React.ReactNode
-  tone: 'info' | 'success'
-  label: string
-  value: number
-  hint: string
-  href: string
-  cta: string
-}) {
+/**
+ * The revision panel.
+ *
+ * Topped with the fanned cards and footed with the actual interval ladder, so
+ * the space earns its keep: the footer tells you how spacing works rather than
+ * padding the card out.
+ */
+function RevisionCard({ due, intervals }: { due: number; intervals: number[] }) {
   return (
-    <div className="card flex flex-col p-4">
-      <div className="card-label mb-2 flex items-center gap-2">
-        {icon} {label}
+    <div className="card flex flex-col overflow-hidden p-4" data-tone="lav">
+      <div className="card-label mb-1 flex items-center gap-2">
+        <RotateCcw size={13} /> Revision due
       </div>
-      <div className="text-[32px] font-light leading-none">{value}</div>
-      <p className="mb-3 mt-1.5 flex-1 text-[11.5px] text-muted">{hint}</p>
-      <Link href={href}>
-        <Button size="small" shape="round" disabled={value === 0}>
-          {cta} <ArrowRight size={12} className="ml-0.5 inline" />
+
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-[36px] font-light leading-none">{due}</div>
+          <p className="mt-1.5 text-[11.5px] text-muted">
+            {due ? 'items waiting for review' : 'nothing due — nicely kept up'}
+          </p>
+        </div>
+        <RevisionFigure size={92} className="-mr-1 shrink-0" />
+      </div>
+
+      <div className="flex-1" />
+
+      <div className="mt-4">
+        <p className="card-label mb-1.5">Spacing ladder</p>
+        <IntervalLadder intervals={intervals} />
+      </div>
+
+      <Link href="/app/revision" className="mt-3">
+        <Button size="small" shape="round" block disabled={due === 0}>
+          Start reviewing <ArrowRight size={12} className="ml-0.5 inline" />
         </Button>
       </Link>
     </div>
@@ -422,19 +458,28 @@ function QuickAdd({ date, compact = false }: { date: string; compact?: boolean }
   const [title, setTitle] = useState('')
   const [type, setType] = useState<TaskType>('dsa')
   const [priority, setPriority] = useState<Priority>('medium')
+  const [saving, setSaving] = useState(false)
+  const toast = useToast()
 
   async function add() {
     const t = title.trim()
-    if (!t) return
-    await repo.tasks.create({
-      title: t,
-      type,
-      status: 'todo',
-      priority,
-      horizon: 'daily',
-      scheduledDate: date,
-    })
-    setTitle('')
+    // `saving` guards the Enter-then-click double submit.
+    if (!t || saving) return
+    setSaving(true)
+    try {
+      await repo.tasks.create({
+        title: t,
+        type,
+        status: 'todo',
+        priority,
+        horizon: 'daily',
+        scheduledDate: date,
+      })
+      setTitle('')
+      toast.success(`Added "${t}"`)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -453,7 +498,13 @@ function QuickAdd({ date, compact = false }: { date: string; compact?: boolean }
         options={PRIORITY_OPTIONS}
         style={{ width: 104 }}
       />
-      <Button type="primary" icon={<Plus size={14} />} onClick={add} disabled={!title.trim()}>
+      <Button
+        type="primary"
+        icon={<Plus size={14} />}
+        onClick={add}
+        loading={saving}
+        disabled={!title.trim()}
+      >
         Add
       </Button>
     </div>
@@ -463,9 +514,15 @@ function QuickAdd({ date, compact = false }: { date: string; compact?: boolean }
 function QuickAddEmpty({ date }: { date: string }) {
   return (
     <div className="py-2">
-      <div className="mb-3 flex items-center gap-2 text-[13px] text-muted">
-        <CalendarClock size={15} />
-        Nothing scheduled for today. Add the first thing you want to get done.
+      <div className="mb-4 flex items-center gap-4">
+        <TasksFigure size={84} className="shrink-0" />
+        <div>
+          <p className="text-[13.5px] font-medium">Nothing scheduled yet</p>
+          <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted">
+            <CalendarClock size={13} />
+            Add the first thing you want to get done today.
+          </p>
+        </div>
       </div>
       <QuickAdd date={date} />
     </div>

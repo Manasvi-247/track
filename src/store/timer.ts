@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { repo } from '@/lib/repo'
 import { now } from '@/lib/id'
+import { awardXp } from '@/lib/awards'
+import { xpForFocusSeconds } from '@/domain/xp'
 import type { FocusSession, ID } from '@/lib/types'
 
 /**
@@ -63,6 +65,13 @@ export const useTimer = create<TimerState>((set, get) => ({
     set({ session, elapsedSec: 0 })
   },
 
+  /**
+   * Ends the session and banks the XP.
+   *
+   * The award lives here rather than in a component so it cannot depend on
+   * which stop button was pressed — the widget and the dashboard card are both
+   * on screen at once.
+   */
   async stop() {
     const { session } = get()
     if (!session) return null
@@ -70,6 +79,7 @@ export const useTimer = create<TimerState>((set, get) => ({
     const durationSec = elapsedFrom(session.startedAt)
     await repo.focusSessions.update(session.id, { endedAt, durationSec })
     set({ session: null, elapsedSec: 0 })
+    await awardXp('focus-time', xpForFocusSeconds(durationSec), session.id)
     return { ...session, endedAt, durationSec }
   },
 

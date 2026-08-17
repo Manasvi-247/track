@@ -198,7 +198,7 @@ export function FinalCta() {
           className="relative overflow-hidden rounded-[26px] px-6 py-16 text-center md:px-16 md:py-24"
           style={{
             background:
-              'linear-gradient(135deg, var(--primary) 0%, var(--grad-b) 55%, var(--grad-g) 100%)',
+              'linear-gradient(135deg, var(--primary) 0%, var(--grad-p) 34%, var(--grad-b) 68%, var(--grad-g) 100%)',
           }}
         >
           <div

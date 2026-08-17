@@ -352,6 +352,8 @@ export interface NotificationPrefs {
 export interface Settings {
   /** Fixed primary key so there is exactly one settings row. */
   id: 'settings'
+  /** Shown in the greeting and used for the avatar's initials. */
+  displayName: string
   theme: ThemeMode
   /** Hour (0–23) at which a new day begins — late-night study counts as "today". */
   dayStartHour: number
@@ -367,6 +369,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Omit<Settings, 'updatedAt'> = {
   id: 'settings',
+  displayName: '',
   theme: 'system',
   dayStartHour: 4,
   streakMinMinutes: 25,

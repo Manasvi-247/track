@@ -12,59 +12,67 @@
    The attribute is only ever set when the user has made an explicit choice.
    ========================================================================== */
 :root {
-  --bg: #faf9fe;
+  --bg: #fafbfd;
   --surface: #ffffff;
-  --surface-2: #f3f1fb;
+  --surface-2: #f1f4f9;
 
-  --text: #2a2438;
-  --muted: #6e6787;
-  --border: #e6e2f4;
+  --text: #232830;
+  --muted: #697586;
+  --border: #e4e9f0;
 
-  /* `-fg` reads on the solid accent; `-soft-fg` reads on the tinted one. */
-  --primary: #8b7fd4;
-  --primary-fg: #ffffff;
-  --primary-soft: #ede9fa;
-  --primary-soft-fg: #5f51b0;
+  /*
+   * Three tiers per hue:
+   *   --x          solid fill (pastel)
+   *   --x-fg       ink that reads on that fill
+   *   --x-soft     tinted background
+   *   --x-soft-fg  ink for the hue as text, on white or on --x-soft
+   * Blue leads, green/yellow/pink carry meaning, and lavender is kept as an
+   * occasional accent rather than the house colour.
+   */
+  --primary: #92c7ec;
+  --primary-fg: #10344d;
+  --primary-soft: #e7f1fb;
+  --primary-soft-fg: #2b6c99;
 
-  --success: #a8ddb5;
-  --success-fg: #245032;
-  --success-soft: #e8f6ec;
-  --success-soft-fg: #336943;
+  --success: #a9dfbb;
+  --success-fg: #1f4a2e;
+  --success-soft: #e9f7ee;
+  --success-soft-fg: #2e7048;
 
-  --info: #a5d8f3;
-  --info-fg: #1c4f6c;
-  --info-soft: #e7f4fc;
-  --info-soft-fg: #256284;
+  --info: #c3b8f0;
+  --info-fg: #241b4d;
+  --info-soft: #efebfc;
+  --info-soft-fg: #5a4ba8;
 
-  --warn: #f7dc6f;
-  --warn-fg: #63500f;
-  --warn-soft: #fef8e1;
+  --warn: #f8de84;
+  --warn-fg: #5c4a0e;
+  --warn-soft: #fef7e3;
   --warn-soft-fg: #7a6214;
 
-  --pink: #f5b8ce;
-  --pink-fg: #8a2f52;
-  --pink-soft: #fceaf1;
-  --pink-soft-fg: #a34069;
+  --pink: #f6bcd3;
+  --pink-fg: #7e2b4c;
+  --pink-soft: #fdedf3;
+  --pink-soft-fg: #a6446c;
 
-  --danger: #e58a8a;
-  --danger-fg: #7d2c2c;
-  --danger-soft: #fbecec;
-  --danger-soft-fg: #983939;
+  --danger: #f0a3a3;
+  --danger-fg: #6e2323;
+  --danger-soft: #fceeee;
+  --danger-soft-fg: #a63e3e;
 
   /* gradient partners for display type — darkened so they read on white */
-  --grad-p: #d9769f;
-  --grad-b: #4e9cd1;
-  --grad-g: #4fae6b;
+  --grad-p: #e58fb4;
+  --grad-b: #5fa8da;
+  --grad-g: #6bbf88;
 
   /* streak heatmap scale */
-  --heat-0: #f0edf8;
-  --heat-1: #d3ecd9;
-  --heat-2: #aedcb9;
-  --heat-3: #86c996;
-  --heat-4: #58b070;
+  --heat-0: #eef1f6;
+  --heat-1: #d4eedd;
+  --heat-2: #aedec0;
+  --heat-3: #85c89e;
+  --heat-4: #57ae7c;
 
-  --shadow-card: 0 1px 2px rgba(42, 36, 56, 0.05), 0 6px 18px rgba(42, 36, 56, 0.06);
-  --shadow-lift: 0 1px 3px rgba(42, 36, 56, 0.06), 0 14px 32px rgba(42, 36, 56, 0.1);
+  --shadow-card: 0 1px 2px rgba(35, 40, 48, 0.05), 0 6px 18px rgba(35, 40, 48, 0.06);
+  --shadow-lift: 0 1px 3px rgba(35, 40, 48, 0.06), 0 14px 32px rgba(35, 40, 48, 0.1);
 }
 
 /*
@@ -74,110 +82,121 @@
  */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #131120;
-    --surface: #1c1930;
-    --surface-2: #262239;
+    --bg: #171b24;
+    --surface: #1f242f;
+    --surface-2: #29303d;
 
-    --text: #edeaf7;
-    --muted: #9a93b5;
-    --border: #322d4a;
+    --text: #e9edf4;
+    --muted: #98a3b5;
+    --border: #343c4c;
 
-    --primary: #a99bf0;
-    --primary-fg: #17132a;
-    --primary-soft: #2a2547;
-    --primary-soft-fg: #c4baf7;
+    --primary: #8cc2ea;
+    --primary-fg: #0c2438;
+    --primary-soft: #1e3145;
+    --primary-soft-fg: #a6d3f2;
 
-    --success: #7fc38f;
-    --success-fg: #0f2417;
-    --success-soft: #1b2e22;
-    --success-soft-fg: #9ed6ab;
+    --success: #86c99a;
+    --success-fg: #0e2417;
+    --success-soft: #1c3226;
+    --success-soft-fg: #a3dbb4;
 
-    --info: #7cbee8;
-    --info-fg: #0e2635;
-    --info-soft: #1e2a42;
-    --info-soft-fg: #9dd1f2;
+    --info: #b3a6ec;
+    --info-fg: #1a1338;
+    --info-soft: #2a2745;
+    --info-soft-fg: #c6baf7;
 
     --warn: #ebcb63;
     --warn-fg: #2b2307;
-    --warn-soft: #302b14;
+    --warn-soft: #322c17;
     --warn-soft-fg: #f0d583;
 
-    --pink: #e79bb8;
-    --pink-fg: #2e101d;
-    --pink-soft: #3a2231;
-    --pink-soft-fg: #f2b9ce;
+    --pink: #eaa3bf;
+    --pink-fg: #2e1020;
+    --pink-soft: #3b2432;
+    --pink-soft-fg: #f3bdd3;
 
-    --danger: #e07c7c;
-    --danger-fg: #2e0e0e;
-    --danger-soft: #33201f;
-    --danger-soft-fg: #efa0a0;
+    --danger: #e58989;
+    --danger-fg: #2e0f0f;
+    --danger-soft: #382222;
+    --danger-soft-fg: #f0a6a6;
 
-    --grad-p: #eba6c3;
-    --grad-b: #7cbee8;
-    --grad-g: #7fc38f;
+    --grad-p: #eda9c6;
+    --grad-b: #8cc2ea;
+    --grad-g: #86c99a;
 
-    --heat-0: #232037;
-    --heat-1: #2d4a37;
-    --heat-2: #3d6b4a;
-    --heat-3: #5b9268;
+    --heat-0: #262d3a;
+    --heat-1: #2c4a38;
+    --heat-2: #3c6b4b;
+    --heat-3: #59926a;
     --heat-4: #83c493;
 
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.3);
-    --shadow-lift: 0 1px 3px rgba(0, 0, 0, 0.4), 0 14px 32px rgba(0, 0, 0, 0.38);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.32), 0 6px 18px rgba(0, 0, 0, 0.26);
+    --shadow-lift: 0 1px 3px rgba(0, 0, 0, 0.36), 0 14px 32px rgba(0, 0, 0, 0.34);
+  }
+
+  /* Tints need more presence against a dark ground to register at all. */
+  :root:not([data-theme='light']) .card[data-tone] {
+    background: color-mix(in srgb, var(--tone) 12%, var(--surface));
+    border-color: color-mix(in srgb, var(--tone) 26%, var(--border));
   }
 }
 
+[data-theme='dark'] .card[data-tone] {
+  background: color-mix(in srgb, var(--tone) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--tone) 26%, var(--border));
+}
+
 [data-theme='dark'] {
-  --bg: #131120;
-  --surface: #1c1930;
-  --surface-2: #262239;
+  --bg: #171b24;
+  --surface: #1f242f;
+  --surface-2: #29303d;
 
-  --text: #edeaf7;
-  --muted: #9a93b5;
-  --border: #322d4a;
+  --text: #e9edf4;
+  --muted: #98a3b5;
+  --border: #343c4c;
 
-  --primary: #a99bf0;
-  --primary-fg: #17132a;
-  --primary-soft: #2a2547;
-  --primary-soft-fg: #c4baf7;
+  --primary: #8cc2ea;
+  --primary-fg: #0c2438;
+  --primary-soft: #1e3145;
+  --primary-soft-fg: #a6d3f2;
 
-  --success: #7fc38f;
-  --success-fg: #0f2417;
-  --success-soft: #1b2e22;
-  --success-soft-fg: #9ed6ab;
+  --success: #86c99a;
+  --success-fg: #0e2417;
+  --success-soft: #1c3226;
+  --success-soft-fg: #a3dbb4;
 
-  --info: #7cbee8;
-  --info-fg: #0e2635;
-  --info-soft: #1e2a42;
-  --info-soft-fg: #9dd1f2;
+  --info: #b3a6ec;
+  --info-fg: #1a1338;
+  --info-soft: #2a2745;
+  --info-soft-fg: #c6baf7;
 
   --warn: #ebcb63;
   --warn-fg: #2b2307;
-  --warn-soft: #302b14;
+  --warn-soft: #322c17;
   --warn-soft-fg: #f0d583;
 
-  --pink: #e79bb8;
-  --pink-fg: #2e101d;
-  --pink-soft: #3a2231;
-  --pink-soft-fg: #f2b9ce;
+  --pink: #eaa3bf;
+  --pink-fg: #2e1020;
+  --pink-soft: #3b2432;
+  --pink-soft-fg: #f3bdd3;
 
-  --danger: #e07c7c;
-  --danger-fg: #2e0e0e;
-  --danger-soft: #33201f;
-  --danger-soft-fg: #efa0a0;
+  --danger: #e58989;
+  --danger-fg: #2e0f0f;
+  --danger-soft: #382222;
+  --danger-soft-fg: #f0a6a6;
 
-  --grad-p: #eba6c3;
-  --grad-b: #7cbee8;
-  --grad-g: #7fc38f;
+  --grad-p: #eda9c6;
+  --grad-b: #8cc2ea;
+  --grad-g: #86c99a;
 
-  --heat-0: #232037;
-  --heat-1: #2d4a37;
-  --heat-2: #3d6b4a;
-  --heat-3: #5b9268;
+  --heat-0: #262d3a;
+  --heat-1: #2c4a38;
+  --heat-2: #3c6b4b;
+  --heat-3: #59926a;
   --heat-4: #83c493;
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.3);
-  --shadow-lift: 0 1px 3px rgba(0, 0, 0, 0.4), 0 14px 32px rgba(0, 0, 0, 0.38);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.32), 0 6px 18px rgba(0, 0, 0, 0.26);
+  --shadow-lift: 0 1px 3px rgba(0, 0, 0, 0.36), 0 14px 32px rgba(0, 0, 0, 0.34);
 }
 
 @layer base {
@@ -222,6 +241,44 @@
 @layer components {
   .card {
     @apply bg-surface border border-border rounded-card shadow-card;
+  }
+
+  /*
+   * Tinted surfaces.
+   *
+   * Each card carries its own wash of the hue that owns its subject — blue for
+   * focus, green for streaks, pink for deadlines — so the dashboard is
+   * navigable by colour before a single label is read. The tint is mixed from
+   * the same accent tokens, so it re-tunes itself in dark mode instead of
+   * needing a second set of values.
+   */
+  .card[data-tone='blue'] {
+    --tone: var(--primary);
+  }
+  .card[data-tone='pink'] {
+    --tone: var(--pink);
+  }
+  .card[data-tone='green'] {
+    --tone: var(--success);
+  }
+  .card[data-tone='yellow'] {
+    --tone: var(--warn);
+  }
+  .card[data-tone='lav'] {
+    --tone: var(--info);
+  }
+
+  .card[data-tone] {
+    background: color-mix(in srgb, var(--tone) 15%, var(--surface));
+    border-color: color-mix(in srgb, var(--tone) 34%, var(--border));
+  }
+
+  /* Row tints, as on a timetable — lighter than a card so text stays dominant. */
+  .row-tint {
+    background: color-mix(in srgb, var(--tone, transparent) 12%, transparent);
+  }
+  .row-tint:hover {
+    background: color-mix(in srgb, var(--tone, var(--muted)) 22%, transparent);
   }
 
   .card-label {

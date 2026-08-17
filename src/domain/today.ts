@@ -82,6 +82,11 @@ export async function setTaskStatusOn(
 ): Promise<void> {
   const { task, completion } = entry
   const completedAt = status === 'done' ? now() : null
+  // XP follows the *transition*, not the write. Re-asserting a status the
+  // occurrence already has (a status dropdown re-selecting its current value,
+  // a bulk "mark all done" over a list that already contains finished rows)
+  // must not stack a second award onto the same completion.
+  const wasDone = entry.status === 'done'
 
   let completionId: string
   if (completion) {
@@ -102,9 +107,9 @@ export async function setTaskStatusOn(
   }
 
   // XP is keyed to the occurrence, so un-ticking gives it back.
-  if (status === 'done') {
+  if (status === 'done' && !wasDone) {
     await awardXp('task-completed', XP_FOR_PRIORITY[task.priority], completionId)
-  } else {
+  } else if (status !== 'done' && wasDone) {
     await revokeXp('task-completed', completionId)
   }
 }
@@ -122,7 +127,11 @@ export function findDayMark(marks: DayMark[], date: ISODate): DayMark | undefine
 /**
  * Flag or unflag a day as excused.
  *
- * Calling with the kind already set clears it, so the same control toggles.
+ * Calling with the kind already set clears it, so one control toggles.
+ *
+ * `date` is uniquely indexed, and a soft-deleted row still owns its key — so
+ * re-marking a day that was previously un-marked has to revive that row
+ * rather than insert a second one, which would throw a ConstraintError.
  */
 export async function toggleDayMark(
   marks: DayMark[],
@@ -130,14 +139,19 @@ export async function toggleDayMark(
   kind: DayMarkKind,
   note?: string,
 ): Promise<void> {
-  const existing = findDayMark(marks, date)
-  if (!existing) {
-    await repo.dayMarks.create({ date, kind, note })
+  const live = findDayMark(marks, date)
+
+  if (live) {
+    if (live.kind === kind) await repo.dayMarks.remove(live.id)
+    else await repo.dayMarks.update(live.id, { kind, note })
     return
   }
-  if (existing.kind === kind) {
-    await repo.dayMarks.remove(existing.id)
+
+  const buried = (await repo.dayMarks.allIncludingDeleted()).find((m) => m.date === date)
+  if (buried) {
+    await repo.dayMarks.update(buried.id, { kind, note, deletedAt: null })
     return
   }
-  await repo.dayMarks.update(existing.id, { kind, note })
+
+  await repo.dayMarks.create({ date, kind, note })
 }

@@ -41,7 +41,7 @@ const NAV: NavEntry[] = [
 const linkClass = (active: boolean) =>
   `flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] transition-colors ${
     active
-      ? 'bg-primary-soft text-primary font-semibold'
+      ? 'bg-primary-soft text-primary-soft-fg font-semibold'
       : 'text-muted hover:bg-surface-2 hover:text-foreground'
   }`
 
@@ -50,7 +50,9 @@ export function Logo({ withWordmark = true }: { withWordmark?: boolean }) {
     <span className="flex items-center gap-2 font-bold tracking-[-0.01em]">
       <span
         className="inline-block h-5 w-5 rounded-md"
-        style={{ background: 'linear-gradient(135deg, var(--primary), var(--pink) 55%, var(--info))' }}
+        style={{
+          background: 'linear-gradient(135deg, var(--primary), var(--pink) 50%, var(--warn))',
+        }}
       />
       {withWordmark && <span className="text-[15px]">Trackr</span>}
     </span>
@@ -122,7 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             key={href}
             href={href}
             className={`flex flex-1 flex-col items-center gap-1 py-2 text-[10px] font-medium transition-colors ${
-              isActive(href) ? 'text-primary' : 'text-muted'
+              isActive(href) ? 'text-primary-soft-fg' : 'text-muted'
             }`}
           >
             <Icon size={18} strokeWidth={2} />

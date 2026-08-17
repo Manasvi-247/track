@@ -23,6 +23,14 @@ export const alive = <T extends Entity>(row: T): boolean => !row.deletedAt
 
 export interface Crud<T extends Entity> {
   all(): Promise<T[]>
+  /**
+   * Includes soft-deleted rows.
+   *
+   * Needed wherever a table has a unique index: a soft-deleted row still owns
+   * its key, so re-creating that value would violate the constraint. Callers
+   * revive the existing row instead.
+   */
+  allIncludingDeleted(): Promise<T[]>
   get(id: string): Promise<T | undefined>
   create(data: NewOf<T>): Promise<T>
   createMany(data: NewOf<T>[]): Promise<T[]>
@@ -53,6 +61,10 @@ function crud<T extends Entity>(pick: TableOf<T>): Crud<T> {
     async all() {
       if (!isBrowser) return []
       return (await table().toArray()).filter(alive)
+    },
+    async allIncludingDeleted() {
+      if (!isBrowser) return []
+      return table().toArray()
     },
     async get(id) {
       if (!isBrowser) return undefined

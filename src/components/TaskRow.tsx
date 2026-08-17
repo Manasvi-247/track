@@ -5,15 +5,18 @@ import { Tooltip } from 'antd'
 import { Repeat } from 'lucide-react'
 import { describeRecurrence } from '@/domain/recurrence'
 import { toggleTaskDone, type DayTask } from '@/domain/today'
+import { useToast } from '@/hooks/useToast'
+import { XP_FOR_PRIORITY } from '@/domain/xp'
 import type { ISODate, Priority, TaskType } from '@/lib/types'
 
+/** One hue per task type, spread across the palette so a list reads at a glance. */
 const TYPE_TONE: Record<TaskType, string> = {
   dsa: 'bg-primary-soft text-primary-soft-fg',
-  reading: 'bg-info-soft text-info-soft-fg',
-  'exam-prep': 'bg-success-soft text-success-soft-fg',
+  reading: 'bg-success-soft text-success-soft-fg',
+  'exam-prep': 'bg-pink-soft text-pink-soft-fg',
   essay: 'bg-warn-soft text-warn-soft-fg',
-  homework: 'bg-pink-soft text-pink-soft-fg',
-  project: 'bg-info-soft text-info-soft-fg',
+  homework: 'bg-info-soft text-info-soft-fg',
+  project: 'bg-success-soft text-success-soft-fg',
   other: 'bg-surface-2 text-muted',
 }
 
@@ -30,13 +33,25 @@ const TYPE_LABEL: Record<TaskType, string> = {
 const PRIORITY_DOT: Record<Priority, string> = {
   urgent: 'bg-danger',
   high: 'bg-warn',
-  medium: 'bg-info',
+  medium: 'bg-primary',
   low: 'bg-success',
+}
+
+/** The accent each type washes its row with, matching its chip. */
+const TYPE_TINT: Record<TaskType, string> = {
+  dsa: 'var(--primary)',
+  reading: 'var(--success)',
+  'exam-prep': 'var(--pink)',
+  essay: 'var(--warn)',
+  homework: 'var(--info)',
+  project: 'var(--success)',
+  other: 'var(--muted)',
 }
 
 /** One task as it appears on a given day, with an inline completion toggle. */
 export function TaskRow({ entry, date }: { entry: DayTask; date: ISODate }) {
   const [busy, setBusy] = useState(false)
+  const toast = useToast()
   const { task, status } = entry
   const done = status === 'done'
   const recurrence = describeRecurrence(task)
@@ -44,8 +59,14 @@ export function TaskRow({ entry, date }: { entry: DayTask; date: ISODate }) {
   async function toggle() {
     if (busy) return
     setBusy(true)
+    const wasDone = done
     try {
       await toggleTaskDone(entry, date)
+      if (wasDone) {
+        toast.info(`Reopened "${task.title}"`)
+      } else {
+        toast.success(`Done — +${XP_FOR_PRIORITY[task.priority]} XP`)
+      }
     } finally {
       setBusy(false)
     }
@@ -55,9 +76,10 @@ export function TaskRow({ entry, date }: { entry: DayTask; date: ISODate }) {
     <button
       onClick={toggle}
       aria-pressed={done}
-      className="flex w-full items-center gap-2.5 rounded-[9px] border-b border-dashed border-border
-                 px-1 py-2 text-left text-[13px] transition-colors last:border-0 hover:bg-surface-2
-                 disabled:opacity-60"
+      style={{ ['--tone' as string]: TYPE_TINT[task.type] }}
+      className={`row-tint mb-1 flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2
+                  text-left text-[13px] transition-colors disabled:opacity-60
+                  ${done ? 'opacity-60' : ''}`}
       disabled={busy}
     >
       <span

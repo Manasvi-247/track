@@ -16,7 +16,7 @@ export function Hero() {
     <header className="relative mx-auto max-w-[860px] px-5 pb-14 pt-[136px] text-center md:pb-20 md:pt-[176px]">
       <span
         className="animate-rise inline-block rounded-full bg-primary-soft px-3.5 py-1.5
-                   text-[11px] font-semibold uppercase tracking-[0.14em] text-primary"
+                   text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-soft-fg"
       >
         Local-first study tracker
       </span>
@@ -32,7 +32,7 @@ export function Hero() {
             className="animate-sheen not-italic"
             style={{
               backgroundImage:
-                'linear-gradient(90deg, var(--primary) 0%, var(--grad-b) 35%, var(--grad-g) 65%, var(--primary) 100%)',
+                'linear-gradient(90deg, var(--grad-b) 0%, var(--grad-p) 30%, var(--grad-g) 62%, var(--grad-b) 100%)',
               backgroundSize: '250% 100%',
               WebkitBackgroundClip: 'text',
               backgroundClip: 'text',

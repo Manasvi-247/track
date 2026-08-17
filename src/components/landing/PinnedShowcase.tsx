@@ -38,7 +38,7 @@ export function PinnedShowcase() {
             marginTop: `${inset}px`,
             marginBottom: `${inset}px`,
             background:
-              'linear-gradient(135deg, var(--primary) 0%, var(--grad-b) 52%, var(--grad-g) 100%)',
+              'linear-gradient(135deg, var(--primary) 0%, var(--grad-p) 34%, var(--grad-b) 68%, var(--grad-g) 100%)',
             willChange: 'transform',
           }}
         >
@@ -165,7 +165,7 @@ function TodayList() {
         <span className="flex-1" />
         <span
           className={`chip transition-colors ${
-            complete ? 'bg-success text-success-fg' : 'bg-primary-soft text-primary'
+            complete ? 'bg-success text-success-fg' : 'bg-primary-soft text-primary-soft-fg'
           }`}
         >
           {complete ? '30 XP · day complete' : `${xp} XP`}
@@ -204,7 +204,7 @@ function TodayList() {
           <span
             className={`chip ${
               t.tone === 'primary'
-                ? 'bg-primary-soft text-primary'
+                ? 'bg-primary-soft text-primary-soft-fg'
                 : t.tone === 'info'
                   ? 'bg-info-soft text-info-soft-fg'
                   : 'bg-success-soft text-success-soft-fg'

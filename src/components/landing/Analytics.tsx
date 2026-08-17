@@ -28,7 +28,7 @@ export function Analytics() {
     <section id="insights" className="mx-auto max-w-[1120px] px-5 py-24">
       <Reveal>
         <h2 className="display mx-auto max-w-[16ch] text-center text-[34px] md:text-[54px]">
-          See where your hours <em className="not-italic text-primary">actually</em> go
+          See where your hours <em className="not-italic text-primary-soft-fg">actually</em> go
         </h2>
       </Reveal>
       <Reveal delay={0.08}>
