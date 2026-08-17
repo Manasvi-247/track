@@ -273,6 +273,65 @@
     border-color: color-mix(in srgb, var(--tone) 34%, var(--border));
   }
 
+  /*
+   * Spreadsheet grid.
+   *
+   * Cells have to look editable before they are touched — a borderless input
+   * reads as static text, and the user is left guessing where they can type.
+   * Each cell gets a filled well, a ruled boundary, and a clear focus ring.
+   */
+  .grid-table {
+    @apply w-full border-collapse text-[12.5px];
+  }
+  .grid-table thead th {
+    @apply sticky top-0 z-10 whitespace-nowrap border-b border-border px-3 py-2.5
+           text-left text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted;
+    background: var(--surface-2);
+  }
+  .grid-table thead th + th,
+  .grid-table tbody td + td {
+    border-left: 1px solid var(--border);
+  }
+  .grid-table tbody tr {
+    @apply border-b border-border transition-colors;
+  }
+  .grid-table tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+  }
+  .grid-table tbody tr:hover {
+    background: color-mix(in srgb, var(--primary) 8%, transparent);
+  }
+  .grid-table tbody td {
+    @apply px-1.5 py-1 align-middle;
+  }
+
+  /* The visible well inside each cell. */
+  .grid-table .ant-input,
+  .grid-table .ant-input-number,
+  .grid-table .ant-select-content,
+  .grid-table .ant-picker {
+    background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+    border-radius: 7px;
+    transition:
+      background 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+  .grid-table td:hover .ant-input,
+  .grid-table td:hover .ant-input-number,
+  .grid-table td:hover .ant-select-content,
+  .grid-table td:hover .ant-picker {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .grid-table .ant-input:focus,
+  .grid-table .ant-input-focused,
+  .grid-table .ant-input-number-focused,
+  .grid-table .ant-picker-focused,
+  .grid-table .ant-select-focused .ant-select-content {
+    background: var(--surface);
+    box-shadow: inset 0 0 0 2px var(--primary);
+  }
+
   /* Row tints, as on a timetable — lighter than a card so text stays dominant. */
   .row-tint {
     background: color-mix(in srgb, var(--tone, transparent) 12%, transparent);
