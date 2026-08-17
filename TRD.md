@@ -90,10 +90,16 @@ Sync-readiness requirements baked into v1:
 
 All entities: `id`, `createdAt`, `updatedAt`, `deletedAt?`.
 
+### TaskCategory
+```
+name, tone: primary|success|info|warn|pink|danger|neutral, builtIn, order
+```
+Seeded on first run with DSA, Reading, Homework, Essay, Exam prep, Project and Other. **Users can add their own categories** from the Tasks page, and rename or recolour any of them; built-ins can be edited but not deleted (tasks would be orphaned). The tone drives the category's chip colour and its row tint in lists.
+
 ### Task
 ```
 title, notes?
-type: 'homework' | 'reading' | 'essay' | 'exam-prep' | 'dsa' | 'project' | 'other'
+categoryId → TaskCategory
 status: 'todo' | 'in-progress' | 'done' | 'skipped'
 priority: 'low' | 'medium' | 'high' | 'urgent'
 horizon: 'daily' | 'weekly' | 'monthly'

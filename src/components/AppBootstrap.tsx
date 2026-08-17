@@ -5,6 +5,7 @@ import { useTimer } from '@/store/timer'
 import { syncTheme, watchSystemTheme } from '@/store/theme'
 import { requestPersistence } from '@/lib/db'
 import { repo } from '@/lib/repo'
+import { ensureCategories } from '@/domain/categories'
 
 /**
  * Browser-only startup work.
@@ -24,6 +25,8 @@ export function AppBootstrap() {
     // Seed settings here rather than on read — reads happen inside liveQuery
     // transactions, which are read-only.
     void repo.settings.ensure()
+    // Seeds the built-in task categories the first time the app runs.
+    void ensureCategories()
     void hydrate()
     void requestPersistence()
     return watchSystemTheme()

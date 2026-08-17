@@ -7,28 +7,8 @@ import { describeRecurrence } from '@/domain/recurrence'
 import { toggleTaskDone, type DayTask } from '@/domain/today'
 import { useToast } from '@/hooks/useToast'
 import { XP_FOR_PRIORITY } from '@/domain/xp'
-import type { ISODate, Priority, TaskType } from '@/lib/types'
-
-/** One hue per task type, spread across the palette so a list reads at a glance. */
-const TYPE_TONE: Record<TaskType, string> = {
-  dsa: 'bg-primary-soft text-primary-soft-fg',
-  reading: 'bg-success-soft text-success-soft-fg',
-  'exam-prep': 'bg-pink-soft text-pink-soft-fg',
-  essay: 'bg-warn-soft text-warn-soft-fg',
-  homework: 'bg-info-soft text-info-soft-fg',
-  project: 'bg-success-soft text-success-soft-fg',
-  other: 'bg-surface-2 text-muted',
-}
-
-const TYPE_LABEL: Record<TaskType, string> = {
-  dsa: 'DSA',
-  reading: 'Reading',
-  'exam-prep': 'Exam prep',
-  essay: 'Essay',
-  homework: 'Homework',
-  project: 'Project',
-  other: 'Other',
-}
+import { resolveCategory, TONE_CHIP, TONE_VAR, type CategoryMap } from '@/domain/categories'
+import type { ISODate, Priority } from '@/lib/types'
 
 const PRIORITY_DOT: Record<Priority, string> = {
   urgent: 'bg-danger',
@@ -37,24 +17,22 @@ const PRIORITY_DOT: Record<Priority, string> = {
   low: 'bg-success',
 }
 
-/** The accent each type washes its row with, matching its chip. */
-const TYPE_TINT: Record<TaskType, string> = {
-  dsa: 'var(--primary)',
-  reading: 'var(--success)',
-  'exam-prep': 'var(--pink)',
-  essay: 'var(--warn)',
-  homework: 'var(--info)',
-  project: 'var(--success)',
-  other: 'var(--muted)',
-}
-
 /** One task as it appears on a given day, with an inline completion toggle. */
-export function TaskRow({ entry, date }: { entry: DayTask; date: ISODate }) {
+export function TaskRow({
+  entry,
+  date,
+  categories,
+}: {
+  entry: DayTask
+  date: ISODate
+  categories: CategoryMap
+}) {
   const [busy, setBusy] = useState(false)
   const toast = useToast()
   const { task, status } = entry
   const done = status === 'done'
   const recurrence = describeRecurrence(task)
+  const category = resolveCategory(categories, task.categoryId)
 
   async function toggle() {
     if (busy) return
@@ -76,7 +54,7 @@ export function TaskRow({ entry, date }: { entry: DayTask; date: ISODate }) {
     <button
       onClick={toggle}
       aria-pressed={done}
-      style={{ ['--tone' as string]: TYPE_TINT[task.type] }}
+      style={{ ['--tone' as string]: TONE_VAR[category.tone] }}
       className={`row-tint mb-1 flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2
                   text-left text-[13px] transition-colors disabled:opacity-60
                   ${done ? 'opacity-60' : ''}`}
@@ -118,7 +96,7 @@ export function TaskRow({ entry, date }: { entry: DayTask; date: ISODate }) {
         </Tooltip>
       )}
 
-      <span className={`chip shrink-0 ${TYPE_TONE[task.type]}`}>{TYPE_LABEL[task.type]}</span>
+      <span className={`chip shrink-0 ${TONE_CHIP[category.tone]}`}>{category.name}</span>
 
       <Tooltip title={`${task.priority} priority`}>
         <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${PRIORITY_DOT[task.priority]}`} />

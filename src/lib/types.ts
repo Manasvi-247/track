@@ -21,16 +21,42 @@ export interface Entity {
 
 /* ------------------------------------------------------------------ tasks */
 
-export const TASK_TYPES = [
-  'homework',
-  'reading',
-  'essay',
-  'exam-prep',
-  'dsa',
-  'project',
-  'other',
+/** The accents a category may paint itself with. */
+export const ACCENT_TONES = [
+  'primary',
+  'success',
+  'info',
+  'warn',
+  'pink',
+  'danger',
+  'neutral',
 ] as const
-export type TaskType = (typeof TASK_TYPES)[number]
+export type AccentTone = (typeof ACCENT_TONES)[number]
+
+/**
+ * Task categories are data, not a fixed union.
+ *
+ * The built-ins below are seeded on first run, but they are ordinary rows: the
+ * user can rename them, recolour them, and add their own. Built-ins cannot be
+ * deleted, only archived, since existing tasks point at them.
+ */
+export interface TaskCategory extends Entity {
+  name: string
+  tone: AccentTone
+  builtIn: boolean
+  order: number
+  archived: boolean
+}
+
+export const BUILTIN_CATEGORIES: { name: string; tone: AccentTone }[] = [
+  { name: 'DSA', tone: 'primary' },
+  { name: 'Reading', tone: 'success' },
+  { name: 'Homework', tone: 'info' },
+  { name: 'Essay', tone: 'warn' },
+  { name: 'Exam prep', tone: 'pink' },
+  { name: 'Project', tone: 'success' },
+  { name: 'Other', tone: 'neutral' },
+]
 
 export const TASK_STATUSES = ['todo', 'in-progress', 'done', 'skipped'] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
@@ -57,7 +83,7 @@ export interface Recurrence {
 export interface Task extends Entity {
   title: string
   notes?: string
-  type: TaskType
+  categoryId: ID
   status: TaskStatus
   priority: Priority
   horizon: Horizon
@@ -189,7 +215,7 @@ export interface Goal extends Entity {
 export interface RoutineItem {
   id: ID
   title: string
-  type: TaskType
+  categoryId: ID
   priority: Priority
   estimatedMinutes?: number | null
   /** `HH:mm` */

@@ -22,6 +22,10 @@ export function useTasks() {
   return useLiveQuery(() => repo.tasks.all(), [], []) ?? []
 }
 
+export function useTaskCategories() {
+  return useLiveQuery(() => repo.taskCategories.all(), [], []) ?? []
+}
+
 export function useTaskCompletions() {
   return useLiveQuery(() => repo.taskCompletions.all(), [], []) ?? []
 }

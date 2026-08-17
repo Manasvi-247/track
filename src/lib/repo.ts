@@ -34,6 +34,16 @@ export interface Crud<T extends Entity> {
   get(id: string): Promise<T | undefined>
   create(data: NewOf<T>): Promise<T>
   createMany(data: NewOf<T>[]): Promise<T[]>
+  /**
+   * Inserts only the rows whose ids are absent, in a single transaction.
+   *
+   * Seeding cannot be a read-then-write pair: React StrictMode runs effects
+   * twice in development and a second tab can start at the same moment, so two
+   * callers both read an empty table and both insert the full set. Doing the
+   * check and the insert inside one readwrite transaction serialises them, and
+   * the caller-supplied stable ids make a repeat run a no-op.
+   */
+  seedMissing(rows: (NewOf<T> & { id: string })[]): Promise<void>
   update(id: string, patch: Partial<T>): Promise<void>
   remove(id: string): Promise<void>
   restore(id: string): Promise<void>
@@ -82,6 +92,18 @@ function crud<T extends Entity>(pick: TableOf<T>): Crud<T> {
       if (!isBrowser) return rows
       await table().bulkAdd(rows)
       return rows
+    },
+    async seedMissing(rows) {
+      if (!isBrowser || rows.length === 0) return
+      const db = getDb()
+      const t = pick(db)
+      await db.transaction('rw', t, async () => {
+        const present = new Set(
+          (await t.bulkGet(rows.map((r) => r.id))).filter(Boolean).map((r) => r!.id),
+        )
+        const missing = rows.filter((r) => !present.has(r.id)).map(stamp)
+        if (missing.length > 0) await t.bulkAdd(missing)
+      })
     },
     async update(id, patch) {
       if (!isBrowser) return
@@ -140,6 +162,7 @@ const settingsRepo = {
 
 export const repo = {
   tasks: crud((d) => d.tasks),
+  taskCategories: crud((d) => d.taskCategories),
   taskCompletions: crud((d) => d.taskCompletions),
   trackers: crud((d) => d.trackers),
   trackerEntries: crud((d) => d.trackerEntries),

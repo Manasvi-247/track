@@ -12,6 +12,7 @@ import type {
   RoutineTemplate,
   Settings,
   Task,
+  TaskCategory,
   TaskCompletion,
   Tracker,
   TrackerEntry,
@@ -26,6 +27,7 @@ import type {
  */
 export class TrackrDB extends Dexie {
   tasks!: Table<Task, string>
+  taskCategories!: Table<TaskCategory, string>
   taskCompletions!: Table<TaskCompletion, string>
   trackers!: Table<Tracker, string>
   trackerEntries!: Table<TrackerEntry, string>
@@ -45,7 +47,8 @@ export class TrackrDB extends Dexie {
   constructor() {
     super('trackr')
     this.version(1).stores({
-      tasks: 'id, scheduledDate, dueDate, status, horizon, type, goalId, routineTemplateId',
+      tasks: 'id, scheduledDate, dueDate, status, horizon, categoryId, goalId, routineTemplateId',
+      taskCategories: 'id, order',
       taskCompletions: 'id, taskId, date, [taskId+date]',
       trackers: 'id, name',
       trackerEntries: 'id, trackerId, date, [trackerId+date]',

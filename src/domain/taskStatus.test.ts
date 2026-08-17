@@ -45,7 +45,7 @@ const task: Task = {
   createdAt: '',
   updatedAt: '',
   title: 'Solve 2 mediums',
-  type: 'dsa',
+  categoryId: 'cat-dsa',
   status: 'todo',
   priority: 'high',
   horizon: 'daily',

@@ -32,6 +32,7 @@ import {
   useRevisionItems,
   useSettings,
   useBadges,
+  useTaskCategories,
   useTaskCompletions,
   useTasks,
   useTrackerEntries,
@@ -45,7 +46,8 @@ import { levelFromXp, totalXp } from '@/domain/xp'
 import { computeGoalProgress, PACE_LABEL } from '@/domain/goals'
 import { dueCount } from '@/domain/revision'
 import { findDayMark, tasksForDate, toggleDayMark } from '@/domain/today'
-import { DAY_MARK_LABELS, type Priority, type TaskType } from '@/lib/types'
+import { categoryMap, sortCategories } from '@/domain/categories'
+import { DAY_MARK_LABELS, type Priority, type TaskCategory } from '@/lib/types'
 import { NoticeStrip } from '@/components/NoticeStrip'
 import { DeadlinesCard } from '@/components/dashboard/DeadlinesCard'
 import { WeekCard } from '@/components/dashboard/WeekCard'
@@ -70,6 +72,8 @@ export default function DashboardPage() {
   const trackerEntries = useTrackerEntries()
   const badges = useBadges()
   const distractions = useDistractions()
+  const categories = useTaskCategories()
+  const catMap = useMemo(() => categoryMap(categories), [categories])
 
   const date = today(settings.dayStartHour)
   const dayTasks = useMemo(
@@ -160,15 +164,20 @@ export default function DashboardPage() {
           </div>
 
           {dayTasks.length === 0 ? (
-            <QuickAddEmpty date={date} />
+            <QuickAddEmpty date={date} categories={categories} />
           ) : (
             <>
               <div className="-mx-1">
                 {dayTasks.map((entry) => (
-                  <TaskRow key={entry.task.id} entry={entry} date={date} />
+                  <TaskRow
+                    key={entry.task.id}
+                    entry={entry}
+                    date={date}
+                    categories={catMap}
+                  />
                 ))}
               </div>
-              <QuickAdd date={date} compact />
+              <QuickAdd date={date} categories={categories} compact />
             </>
           )}
         </div>
@@ -437,16 +446,6 @@ function RevisionCard({ due, intervals }: { due: number; intervals: number[] }) 
 
 /* ------------------------------------------------------------ quick add */
 
-const TYPE_OPTIONS: { value: TaskType; label: string }[] = [
-  { value: 'dsa', label: 'DSA' },
-  { value: 'reading', label: 'Reading' },
-  { value: 'homework', label: 'Homework' },
-  { value: 'essay', label: 'Essay' },
-  { value: 'exam-prep', label: 'Exam prep' },
-  { value: 'project', label: 'Project' },
-  { value: 'other', label: 'Other' },
-]
-
 const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
   { value: 'urgent', label: 'Urgent' },
   { value: 'high', label: 'High' },
@@ -454,9 +453,18 @@ const PRIORITY_OPTIONS: { value: Priority; label: string }[] = [
   { value: 'low', label: 'Low' },
 ]
 
-function QuickAdd({ date, compact = false }: { date: string; compact?: boolean }) {
+function QuickAdd({
+  date,
+  categories,
+  compact = false,
+}: {
+  date: string
+  categories: TaskCategory[]
+  compact?: boolean
+}) {
+  const ordered = sortCategories(categories.filter((c) => !c.archived))
   const [title, setTitle] = useState('')
-  const [type, setType] = useState<TaskType>('dsa')
+  const [categoryId, setCategoryId] = useState<string | undefined>()
   const [priority, setPriority] = useState<Priority>('medium')
   const [saving, setSaving] = useState(false)
   const toast = useToast()
@@ -469,7 +477,7 @@ function QuickAdd({ date, compact = false }: { date: string; compact?: boolean }
     try {
       await repo.tasks.create({
         title: t,
-        type,
+        categoryId: categoryId ?? ordered[0]?.id ?? '',
         status: 'todo',
         priority,
         horizon: 'daily',
@@ -491,7 +499,13 @@ function QuickAdd({ date, compact = false }: { date: string; compact?: boolean }
         onPressEnter={add}
         className="!min-w-[180px] !flex-1"
       />
-      <Select value={type} onChange={setType} options={TYPE_OPTIONS} style={{ width: 118 }} />
+      <Select
+        value={categoryId ?? ordered[0]?.id}
+        onChange={setCategoryId}
+        options={ordered.map((c) => ({ value: c.id, label: c.name }))}
+        style={{ width: 132 }}
+        placeholder="Category"
+      />
       <Select
         value={priority}
         onChange={setPriority}
@@ -511,7 +525,7 @@ function QuickAdd({ date, compact = false }: { date: string; compact?: boolean }
   )
 }
 
-function QuickAddEmpty({ date }: { date: string }) {
+function QuickAddEmpty({ date, categories }: { date: string; categories: TaskCategory[] }) {
   return (
     <div className="py-2">
       <div className="mb-4 flex items-center gap-4">
@@ -524,7 +538,7 @@ function QuickAddEmpty({ date }: { date: string }) {
           </p>
         </div>
       </div>
-      <QuickAdd date={date} />
+      <QuickAdd date={date} categories={categories} />
     </div>
   )
 }
