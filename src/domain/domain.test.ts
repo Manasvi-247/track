@@ -3,7 +3,7 @@ import { occursOn } from './recurrence'
 import { buildDayActivity, computeStreaks, heatLevel, type DayActivity } from './streaks'
 import { applyReview, dueQueue, nextStage } from './revision'
 import { levelFromXp, xpForFocusSeconds, xpThreshold } from './xp'
-import { computeGoalProgress } from './goals'
+import { computeGoalProgress, requiredPerDay, suggestedStatus } from './goals'
 import type { FocusSession, Goal, RevisionItem, Task, TaskCompletion } from '@/lib/types'
 
 const baseTask = (over: Partial<Task> = {}): Task => ({
@@ -231,6 +231,37 @@ describe('goal progress', () => {
   it('flags ahead when progress outruns the clock', () => {
     const p = computeGoalProgress(goal, ctx(done('2026-01-02', 8)), '2026-01-03')
     expect(p.pace).toBe('ahead')
+  })
+
+  it('suggests achieved as soon as the target is met, even early', () => {
+    const p = computeGoalProgress(goal, ctx(done('2026-01-02', 10)), '2026-01-03')
+    expect(suggestedStatus(goal, p, '2026-01-03')).toBe('achieved')
+  })
+
+  it('suggests missed only once the window has closed', () => {
+    const short = computeGoalProgress(goal, ctx(done('2026-01-02', 2)), '2026-01-08')
+    expect(suggestedStatus(goal, short, '2026-01-08')).toBeNull()
+
+    const expired = computeGoalProgress(goal, ctx(done('2026-01-02', 2)), '2026-01-15')
+    expect(suggestedStatus(goal, expired, '2026-01-15')).toBe('missed')
+  })
+
+  it('suggests nothing for a goal that is already settled', () => {
+    const archived = { ...goal, status: 'archived' as const }
+    const p = computeGoalProgress(archived, ctx([]), '2026-01-15')
+    expect(suggestedStatus(archived, p, '2026-01-15')).toBeNull()
+  })
+
+  it('works out the daily pace needed to finish', () => {
+    // 8 left with 4 days to go, counting today, is 2 a day.
+    const p = computeGoalProgress(goal, ctx(done('2026-01-02', 2)), '2026-01-07')
+    expect(p.daysLeft).toBe(3)
+    expect(requiredPerDay(p)).toBe(2)
+  })
+
+  it('asks for nothing more once the target is met', () => {
+    const p = computeGoalProgress(goal, ctx(done('2026-01-02', 10)), '2026-01-05')
+    expect(requiredPerDay(p)).toBeNull()
   })
 
   it('reports done once the target is met', () => {

@@ -2,6 +2,7 @@ import { daysBetween, instantToISODate, today } from '@/lib/date'
 import type {
   FocusSession,
   Goal,
+  GoalStatus,
   ISODate,
   TaskCompletion,
   TrackerEntry,
@@ -98,6 +99,32 @@ export function computeGoalProgress(
   else pace = 'behind'
 
   return { value, target, ratio, timeElapsed, pace, daysLeft }
+}
+
+/**
+ * What the goal's status ought to be, given where it stands.
+ *
+ * Returned as a suggestion rather than applied automatically: a goal marked
+ * missed by a background rule the moment its window closes feels like being
+ * told off by the software. The page offers it; the user decides.
+ */
+export function suggestedStatus(
+  goal: Goal,
+  progress: GoalProgress,
+  onDate: ISODate,
+): GoalStatus | null {
+  if (goal.status !== 'active') return null
+  if (progress.ratio >= 1) return 'achieved'
+  if (onDate > goal.end) return 'missed'
+  return null
+}
+
+/** Target pace per remaining day, or null once the target is met. */
+export function requiredPerDay(progress: GoalProgress): number | null {
+  if (progress.ratio >= 1) return null
+  const remaining = progress.target - progress.value
+  // The final day still counts, so never divide by zero.
+  return Math.ceil(remaining / Math.max(1, progress.daysLeft + 1))
 }
 
 export const PACE_LABEL: Record<Pace, string> = {
