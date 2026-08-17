@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Button, DatePicker, Input, Segmented, Select, Tooltip } from 'antd'
 import dayjs from 'dayjs'
-import { Plus, Settings2, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Plus, Settings2, Trash2 } from 'lucide-react'
 import { Page } from '@/components/AppShell'
 import { TaskRow } from '@/components/TaskRow'
 import { TasksFigure } from '@/components/figures/Figures'
@@ -78,15 +78,26 @@ export default function TasksPage() {
     return out
   }, [tasks, completions, range])
 
-  const filtered = groups
+  // Category and priority narrow the set; "hide done" is applied after, so the
+  // button can report how many finished tasks it is holding back.
+  const scoped = groups.map((g) => ({
+    ...g,
+    entries: g.entries.filter((e) => {
+      if (categoryFilter && e.task.categoryId !== categoryFilter) return false
+      if (priorityFilter && e.task.priority !== priorityFilter) return false
+      return true
+    }),
+  }))
+
+  const doneCount = scoped.reduce(
+    (n, g) => n + g.entries.filter((e) => e.status === 'done').length,
+    0,
+  )
+
+  const filtered = scoped
     .map((g) => ({
       ...g,
-      entries: g.entries.filter((e) => {
-        if (categoryFilter && e.task.categoryId !== categoryFilter) return false
-        if (priorityFilter && e.task.priority !== priorityFilter) return false
-        if (hideDone && e.status === 'done') return false
-        return true
-      }),
+      entries: hideDone ? g.entries.filter((e) => e.status !== 'done') : g.entries,
     }))
     .filter((g) => g.entries.length > 0)
 
@@ -131,14 +142,29 @@ export default function TasksPage() {
           style={{ width: 130 }}
           options={PRIORITIES.map((p) => ({ value: p, label: p[0].toUpperCase() + p.slice(1) }))}
         />
-        <Button
-          size="small"
-          shape="round"
-          type={hideDone ? 'primary' : 'default'}
-          onClick={() => setHideDone((v) => !v)}
+        <Tooltip
+          title={
+            hideDone
+              ? `Completed tasks are hidden — showing only what's left. Click to bring ${
+                  doneCount === 1 ? 'it' : 'them'
+                } back.`
+              : doneCount > 0
+                ? `Hide the ${doneCount} finished ${
+                    doneCount === 1 ? 'task' : 'tasks'
+                  } so only what's left shows.`
+                : 'Hides finished tasks so only what’s left shows. Nothing is done yet.'
+          }
         >
-          {hideDone ? 'Hiding done' : 'Hide done'}
-        </Button>
+          <Button
+            size="small"
+            shape="round"
+            type={hideDone ? 'primary' : 'default'}
+            icon={hideDone ? <EyeOff size={13} /> : <Eye size={13} />}
+            onClick={() => setHideDone((v) => !v)}
+          >
+            {hideDone ? `Done hidden${doneCount ? ` (${doneCount})` : ''}` : 'Hide done'}
+          </Button>
+        </Tooltip>
         <span className="flex-1" />
         <span className="text-[12px] text-muted">
           {total} {total === 1 ? 'task' : 'tasks'}
