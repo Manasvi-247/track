@@ -38,7 +38,6 @@ import {
   useTrackerEntries,
   useXpEvents,
 } from '@/hooks/useData'
-import { repo } from '@/lib/repo'
 import { useTimer } from '@/store/timer'
 import { formatClock, formatMinutes, instantToISODate, prettyDate, today } from '@/lib/date'
 import { buildDayActivity, computeStreaks, excusedDates } from '@/domain/streaks'
@@ -47,6 +46,7 @@ import { computeGoalProgress, PACE_LABEL } from '@/domain/goals'
 import { dueCount } from '@/domain/revision'
 import { findDayMark, tasksForDate, toggleDayMark } from '@/domain/today'
 import { categoryMap, sortCategories } from '@/domain/categories'
+import { createTask } from '@/domain/taskDetail'
 import { DAY_MARK_LABELS, type Priority, type TaskCategory } from '@/lib/types'
 import { NoticeStrip } from '@/components/NoticeStrip'
 import { DeadlinesCard } from '@/components/dashboard/DeadlinesCard'
@@ -475,7 +475,7 @@ function QuickAdd({
     if (!t || saving) return
     setSaving(true)
     try {
-      await repo.tasks.create({
+      await createTask({
         title: t,
         categoryId: categoryId ?? ordered[0]?.id ?? '',
         status: 'todo',

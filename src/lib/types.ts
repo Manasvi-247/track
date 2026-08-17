@@ -81,8 +81,15 @@ export interface Recurrence {
 }
 
 export interface Task extends Entity {
+  /** Short human reference, e.g. `TRK-42`. Stable and never reused. */
+  ref: string
   title: string
+  /** Markdown body shown in the task detail view. */
+  description?: string
   notes?: string
+  /** Set when this task is a sub-task of another. */
+  parentTaskId?: ID | null
+  labels?: string[]
   categoryId: ID
   status: TaskStatus
   priority: Priority
@@ -108,6 +115,59 @@ export interface TaskCompletion extends Entity {
   date: ISODate
   status: TaskStatus
   completedAt?: ISODateTime | null
+}
+
+/* ------------------------------------------------- task detail: discussion */
+
+export interface TaskComment extends Entity {
+  taskId: ID
+  /** Markdown. */
+  body: string
+  editedAt?: ISODateTime | null
+}
+
+/**
+ * Attachment metadata.
+ *
+ * The bytes live behind an AttachmentStore keyed by `storageKey` — locally
+ * that is a Blob in IndexedDB, and a remote store would swap in an object-
+ * storage key without this row changing shape.
+ */
+export interface TaskAttachment extends Entity {
+  taskId: ID
+  name: string
+  mimeType: string
+  /** Bytes. */
+  size: number
+  storageKey: string
+}
+
+export const ACTIVITY_KINDS = [
+  'created',
+  'status',
+  'priority',
+  'category',
+  'scheduled',
+  'commented',
+  'attached',
+  'renamed',
+] as const
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
+
+/** One line in a task's history. `from`/`to` are display strings. */
+export interface TaskActivity extends Entity {
+  taskId: ID
+  kind: ActivityKind
+  at: ISODateTime
+  from?: string | null
+  to?: string | null
+  detail?: string
+}
+
+/** Singleton counters, e.g. the next task reference number. */
+export interface Counter {
+  id: string
+  value: number
 }
 
 /* --------------------------------------------------------------- trackers */

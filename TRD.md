@@ -110,6 +110,22 @@ goalId?, estimatedMinutes?, completedAt?
 ```
 Recurring tasks are stored as one template task; concrete **occurrences** are materialized per day with completion state kept in a `TaskCompletion` table (`taskId + date → status`), so "done today" doesn't touch other days.
 
+### Task detail (issue-tracker style)
+
+Clicking a task opens a detail panel. The task itself gains `ref` (`TRK-42`, allocated from a counter inside a transaction and never reused), `description` (markdown), `parentTaskId` and `labels[]`. Three tables hang off it:
+
+```
+TaskComment    taskId, body (markdown), editedAt?
+TaskAttachment taskId, name, mimeType, size, storageKey
+TaskActivity   taskId, kind, at, from?, to?   // created | status | priority |
+                                              // category | scheduled |
+                                              // commented | attached | renamed
+```
+
+Every property edit writes immediately and appends a `TaskActivity` row, so the feed is a true account rather than a summary.
+
+**Attachment bytes sit behind an `AttachmentStore` interface.** The local implementation keeps Blobs in their own IndexedDB table keyed by `storageKey`; a remote implementation would upload to object storage and return a key, with no calling code changing. This is the seam for multi-device sync — chosen over building a backend now because comments, files and refs need no server for a single user, and every free hosting tier has caveats (projects that pause when idle, cold starts, egress caps) that a local store simply doesn't.
+
 ### Tracker & TrackerEntry (spreadsheet-style)
 ```
 Tracker:  name, icon, color,

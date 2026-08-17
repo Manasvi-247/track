@@ -13,6 +13,8 @@ import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
 import { categoryMap, sortCategories, TONE_CHIP } from '@/domain/categories'
 import { tasksForDate, type DayTask } from '@/domain/today'
+import { createTask } from '@/domain/taskDetail'
+import { TaskDetail } from '@/components/tasks/TaskDetail'
 import { addDaysISO, monthBounds, prettyDate, today, weekBounds } from '@/lib/date'
 import {
   HORIZONS,
@@ -20,7 +22,6 @@ import {
   type Horizon,
   type ISODate,
   type Priority,
-  type Task,
 } from '@/lib/types'
 
 type Scope = 'today' | 'week' | 'month' | 'all'
@@ -50,6 +51,8 @@ export default function TasksPage() {
   const [priorityFilter, setPriorityFilter] = useState<Priority | undefined>()
   const [hideDone, setHideDone] = useState(false)
   const [managing, setManaging] = useState(false)
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null)
+  const openTask = tasks.find((t) => t.id === openTaskId) ?? null
 
   const range = useMemo(() => {
     if (scope === 'week') return weekBounds(date)
@@ -202,6 +205,7 @@ export default function TasksPage() {
                         entry={entry}
                         date={group.date ?? entry.task.scheduledDate ?? date}
                         categories={catMap}
+                        onOpen={setOpenTaskId}
                       />
                     </div>
                     <Tooltip title="Delete task">
@@ -229,6 +233,13 @@ export default function TasksPage() {
         categories={categories}
         open={managing}
         onClose={() => setManaging(false)}
+      />
+
+      <TaskDetail
+        task={openTask}
+        categories={categories}
+        open={!!openTask}
+        onClose={() => setOpenTaskId(null)}
       />
     </Page>
   )
@@ -258,7 +269,7 @@ function TaskComposer({
     if (!trimmed || saving || !resolvedCategory) return
     setSaving(true)
     try {
-      const payload: Parameters<typeof repo.tasks.create>[0] = {
+      const payload: Parameters<typeof createTask>[0] = {
         title: trimmed,
         categoryId: resolvedCategory,
         status: 'todo',
@@ -273,7 +284,7 @@ function TaskComposer({
           interval: 1,
         }
       }
-      await repo.tasks.create(payload as Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>)
+      await createTask(payload)
       setTitle('')
       toast.success(`Added "${trimmed}"`)
     } finally {

@@ -30,6 +30,49 @@ export function useTaskCompletions() {
   return useLiveQuery(() => repo.taskCompletions.all(), [], []) ?? []
 }
 
+export function useTaskComments(taskId?: string) {
+  return (
+    useLiveQuery(
+      async () => {
+        const all = await repo.taskComments.all()
+        return all
+          .filter((c) => !taskId || c.taskId === taskId)
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      },
+      [taskId],
+      [],
+    ) ?? []
+  )
+}
+
+export function useTaskAttachments(taskId?: string) {
+  return (
+    useLiveQuery(
+      async () => {
+        const all = await repo.taskAttachments.all()
+        return all.filter((a) => !taskId || a.taskId === taskId)
+      },
+      [taskId],
+      [],
+    ) ?? []
+  )
+}
+
+export function useTaskActivity(taskId?: string) {
+  return (
+    useLiveQuery(
+      async () => {
+        const all = await repo.taskActivity.all()
+        return all
+          .filter((a) => !taskId || a.taskId === taskId)
+          .sort((a, b) => b.at.localeCompare(a.at))
+      },
+      [taskId],
+      [],
+    ) ?? []
+  )
+}
+
 export function useTrackers() {
   return useLiveQuery(() => repo.trackers.all(), [], []) ?? []
 }

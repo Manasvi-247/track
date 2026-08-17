@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type {
   BadgeAward,
+  Counter,
   DayMark,
   Distraction,
   FocusSession,
@@ -12,7 +13,10 @@ import type {
   RoutineTemplate,
   Settings,
   Task,
+  TaskActivity,
+  TaskAttachment,
   TaskCategory,
+  TaskComment,
   TaskCompletion,
   Tracker,
   TrackerEntry,
@@ -29,6 +33,15 @@ export class TrackrDB extends Dexie {
   tasks!: Table<Task, string>
   taskCategories!: Table<TaskCategory, string>
   taskCompletions!: Table<TaskCompletion, string>
+  taskComments!: Table<TaskComment, string>
+  taskAttachments!: Table<TaskAttachment, string>
+  taskActivity!: Table<TaskActivity, string>
+  counters!: Table<Counter, string>
+  /**
+   * Attachment bytes, kept in their own table so the metadata stays light and
+   * a remote store can replace this without touching anything else.
+   */
+  attachmentBlobs!: Table<{ key: string; blob: Blob }, string>
   trackers!: Table<Tracker, string>
   trackerEntries!: Table<TrackerEntry, string>
   focusSessions!: Table<FocusSession, string>
@@ -50,6 +63,11 @@ export class TrackrDB extends Dexie {
       tasks: 'id, scheduledDate, dueDate, status, horizon, categoryId, goalId, routineTemplateId',
       taskCategories: 'id, order',
       taskCompletions: 'id, taskId, date, [taskId+date]',
+      taskComments: 'id, taskId, createdAt',
+      taskAttachments: 'id, taskId, storageKey',
+      taskActivity: 'id, taskId, at',
+      counters: 'id',
+      attachmentBlobs: 'key',
       trackers: 'id, name',
       trackerEntries: 'id, trackerId, date, [trackerId+date]',
       focusSessions: 'id, startedAt, endedAt, taskId, trackerId, goalId',

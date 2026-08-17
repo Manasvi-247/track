@@ -45,6 +45,7 @@ const task: Task = {
   createdAt: '',
   updatedAt: '',
   title: 'Solve 2 mediums',
+  ref: 'TRK-1',
   categoryId: 'cat-dsa',
   status: 'todo',
   priority: 'high',
