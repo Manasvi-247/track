@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  breakdownFor,
   coerceValue,
   columnsFromPreset,
   deriveCharts,
   emptyValue,
+  hasOnlyRhythm,
   selectBreakdown,
   summarise,
   TRACKER_PRESETS,
@@ -139,6 +141,52 @@ describe('derived charts', () => {
   it('leaves a select with no choices alone', () => {
     const specs = deriveCharts(tracker([col({ id: 's', kind: 'select', options: [] })]))
     expect(specs).toHaveLength(1)
+  })
+
+  it('gives a tickbox column its done-versus-not split', () => {
+    // Take U Forward has no choice column, only a Done tickbox — without this
+    // that tracker could never show a breakdown at all.
+    const specs = deriveCharts(tracker([col({ id: 'done', name: 'Done', kind: 'checkbox' })]))
+    expect(specs.map((s) => s.kind)).toEqual(['entries-over-time', 'select-breakdown'])
+  })
+
+  it('knows when a tracker can only show its rhythm', () => {
+    expect(hasOnlyRhythm(tracker([col({ id: 't', kind: 'text' })]))).toBe(true)
+    expect(hasOnlyRhythm(tracker([col({ id: 'd', kind: 'checkbox' })]))).toBe(false)
+  })
+})
+
+describe('breakdowns', () => {
+  it('splits a tickbox into done and not done', () => {
+    const c = col({ id: 'done', name: 'Done', kind: 'checkbox' })
+    const slices = breakdownFor(c, [
+      entry('2026-08-10', { done: true }),
+      entry('2026-08-11', { done: false }),
+      entry('2026-08-12', { done: true }),
+    ])
+    expect(slices).toEqual([
+      { name: 'Done', value: 2 },
+      { name: 'Not done', value: 1 },
+    ])
+  })
+
+  it('drops an empty half rather than drawing a zero slice', () => {
+    const c = col({ id: 'done', name: 'Done', kind: 'checkbox' })
+    const slices = breakdownFor(c, [entry('2026-08-10', { done: true })])
+    expect(slices).toEqual([{ name: 'Done', value: 1 }])
+  })
+
+  it('falls through to option counts for a choice column', () => {
+    const c = col({ id: 'd', kind: 'select', options: ['Easy', 'Hard'] })
+    const slices = breakdownFor(c, [
+      entry('2026-08-10', { d: 'Easy' }),
+      entry('2026-08-11', { d: 'Easy' }),
+      entry('2026-08-12', { d: 'Hard' }),
+    ])
+    expect(slices).toEqual([
+      { name: 'Easy', value: 2 },
+      { name: 'Hard', value: 1 },
+    ])
   })
 })
 

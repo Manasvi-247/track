@@ -210,8 +210,24 @@ export function deriveCharts(tracker: Tracker): ChartSpec[] {
         columnId: col.id,
       })
     }
+    // A tickbox is a two-way split, which is a breakdown like any other —
+    // "how much of this have I actually finished" is usually the whole point
+    // of having the column.
+    if (col.kind === 'checkbox') {
+      specs.push({
+        id: `chk-${col.id}`,
+        title: `${col.name} split`,
+        kind: 'select-breakdown',
+        columnId: col.id,
+      })
+    }
   }
   return specs
+}
+
+/** True when a tracker can only show its entry rhythm and nothing more. */
+export function hasOnlyRhythm(tracker: Tracker): boolean {
+  return deriveCharts(tracker).length <= 1
 }
 
 export interface TimePoint {
@@ -242,6 +258,24 @@ export function weeklySeries(
 export interface Slice {
   name: string
   value: number
+}
+
+/**
+ * Slices for a breakdown, whichever kind of column asked for one.
+ *
+ * Tickboxes split done against not-done; choice columns split by option. A
+ * tickbox with nothing ticked still shows its "not done" half rather than an
+ * empty ring — zero of forty is information.
+ */
+export function breakdownFor(column: TrackerColumn, entries: TrackerEntry[]): Slice[] {
+  if (column.kind !== 'checkbox') return selectBreakdown(entries, column.id)
+
+  const done = entries.filter((e) => e.values[column.id] === true).length
+  const rest = entries.length - done
+  return [
+    { name: column.name, value: done },
+    { name: `Not ${column.name.toLowerCase()}`, value: rest },
+  ].filter((s) => s.value > 0)
 }
 
 export function selectBreakdown(entries: TrackerEntry[], columnId: string): Slice[] {

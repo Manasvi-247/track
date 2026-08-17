@@ -1,5 +1,6 @@
 'use client'
 
+import { PieChart as PieChartIcon } from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -15,9 +16,10 @@ import {
   YAxis,
 } from 'recharts'
 import {
+  breakdownFor,
   CHART_COLORS,
   deriveCharts,
-  selectBreakdown,
+  hasOnlyRhythm,
   summarise,
   weeklySeries,
   type ChartSpec,
@@ -90,6 +92,21 @@ export function TrackerCharts({
         </div>
       )}
 
+      {hasOnlyRhythm(tracker) && (
+        <div className="card flex flex-wrap items-center gap-3 p-4" data-tone="yellow">
+          <PieChartIcon size={18} className="shrink-0 text-warn-soft-fg" />
+          <p className="min-w-0 flex-1 text-[12.5px]">
+            <b className="font-semibold">Want a breakdown donut?</b>{' '}
+            <span className="text-muted">
+              Charts follow your columns. Add a <b className="font-medium">Choice</b> column
+              (like Difficulty) for a donut, a <b className="font-medium">Tickbox</b> for a
+              done-versus-not split, or give a <b className="font-medium">Number</b> column a sum
+              or average for a weekly trend.
+            </span>
+          </p>
+        </div>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
         {specs.map((spec, i) => (
           <ChartCard
@@ -107,6 +124,7 @@ export function TrackerCharts({
 
 function ChartCard({
   spec,
+  tracker,
   entries,
   color,
 }: {
@@ -121,7 +139,8 @@ function ChartCard({
    * carry the exact count and share — which is what the chart is for.
    */
   if (spec.kind === 'select-breakdown') {
-    const slices = selectBreakdown(entries, spec.columnId!)
+    const column = tracker.columns.find((c) => c.id === spec.columnId)
+    const slices = column ? breakdownFor(column, entries) : []
     const total = slices.reduce((n, s) => n + s.value, 0)
 
     return (
