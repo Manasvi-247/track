@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:verify": "NEXT_BUILD_DIR=.next-verify next build"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",
