@@ -8,14 +8,8 @@ import { toggleTaskDone, type DayTask } from '@/domain/today'
 import { useToast } from '@/hooks/useToast'
 import { XP_FOR_PRIORITY } from '@/domain/xp'
 import { resolveCategory, TONE_CHIP, TONE_VAR, type CategoryMap } from '@/domain/categories'
-import type { ISODate, Priority } from '@/lib/types'
-
-const PRIORITY_DOT: Record<Priority, string> = {
-  urgent: 'bg-danger',
-  high: 'bg-warn',
-  medium: 'bg-primary',
-  low: 'bg-success',
-}
+import { PriorityIcon, PRIORITY_LABEL } from './PriorityIcon'
+import type { ISODate } from '@/lib/types'
 
 /** One task as it appears on a given day, with an inline completion toggle. */
 export function TaskRow({
@@ -55,9 +49,10 @@ export function TaskRow({
       onClick={toggle}
       aria-pressed={done}
       style={{ ['--tone' as string]: TONE_VAR[category.tone] }}
-      className={`row-tint mb-1 flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2
-                  text-left text-[13px] transition-colors disabled:opacity-60
-                  ${done ? 'opacity-60' : ''}`}
+      className={`row-tint mb-1.5 flex w-full items-center gap-2.5 rounded-[10px] border
+                  border-border px-2.5 py-2 text-left text-[13px] transition-colors
+                  hover:border-[color-mix(in_srgb,var(--tone)_55%,var(--border))]
+                  disabled:opacity-60 ${done ? 'opacity-60' : ''}`}
       disabled={busy}
     >
       <span
@@ -98,8 +93,10 @@ export function TaskRow({
 
       <span className={`chip shrink-0 ${TONE_CHIP[category.tone]}`}>{category.name}</span>
 
-      <Tooltip title={`${task.priority} priority`}>
-        <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${PRIORITY_DOT[task.priority]}`} />
+      <Tooltip title={`${PRIORITY_LABEL[task.priority]} priority`}>
+        <span className="flex shrink-0 items-center">
+          <PriorityIcon priority={task.priority} />
+        </span>
       </Tooltip>
     </button>
   )
