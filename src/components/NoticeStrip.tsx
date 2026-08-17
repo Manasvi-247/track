@@ -7,18 +7,21 @@ import { CATEGORY_TONE, NOTICE_KIND_LABELS } from '@/lib/notices'
 import type { ISODate, Notice } from '@/lib/types'
 
 /**
- * Imminent deadlines, surfaced on the dashboard.
+ * Today's deadlines, surfaced on the dashboard.
  *
- * Only shows when something is actually close — a permanent banner would stop
- * being read within a week. Overdue items lead and are styled to alarm.
+ * Deliberately today only. A rolling ten-day preview turns into wallpaper —
+ * the same chips sit there for a week and stop being read, which is exactly
+ * when a real deadline slips past. Overdue items are included because they are
+ * still today's problem, and they lead the row.
  */
 export function NoticeStrip({
   notices,
   today,
-  withinDays = 10,
+  withinDays = 0,
 }: {
   notices: Notice[]
   today: ISODate
+  /** Days ahead to include. Zero means today and anything already late. */
   withinDays?: number
 }) {
   const upcoming = notices
@@ -31,7 +34,7 @@ export function NoticeStrip({
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <span className="card-label flex items-center gap-1.5">
-        <CalendarClock size={13} /> Coming up
+        <CalendarClock size={13} /> Due today
       </span>
 
       {upcoming.map((n) => {

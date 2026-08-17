@@ -57,6 +57,73 @@ export function whenLabel(dueDate: ISODate, onDate: ISODate): string {
   return weeks <= 8 ? `in ${weeks}w` : `in ${Math.round(days / 30)}mo`
 }
 
+/* ------------------------------------------------------ timed deadlines */
+
+/**
+ * The exact instant a deadline falls, when it has a cut-off time.
+ *
+ * Returns null for date-only deadlines: "sometime on Thursday" has no hour, so
+ * counting down to one would be inventing precision that isn't there.
+ */
+export function deadlineInstant(notice: Notice): Date | null {
+  if (!notice.dueTime) return null
+  const [h, m] = notice.dueTime.split(':').map(Number)
+  if (Number.isNaN(h) || Number.isNaN(m)) return null
+  const d = new Date(`${notice.dueDate}T00:00:00`)
+  d.setHours(h, m, 0, 0)
+  return d
+}
+
+/** Milliseconds until the cut-off. Negative once it has passed. */
+export function msRemaining(notice: Notice, at: Date = new Date()): number | null {
+  const instant = deadlineInstant(notice)
+  return instant ? instant.getTime() - at.getTime() : null
+}
+
+/**
+ * How hot a timed deadline is.
+ *
+ * Only ever applies to deadlines with a cut-off — a date-only item is "today"
+ * all day and escalating it hourly would be noise.
+ */
+export const HEAT_LEVELS = ['none', 'soon', 'urgent', 'imminent', 'passed'] as const
+export type Heat = (typeof HEAT_LEVELS)[number]
+
+const HOUR = 3_600_000
+
+export function heatFor(notice: Notice, at: Date = new Date()): Heat {
+  if (notice.done) return 'none'
+  const ms = msRemaining(notice, at)
+  if (ms === null) return 'none'
+  if (ms < 0) return 'passed'
+  if (ms < HOUR) return 'imminent'
+  if (ms < 3 * HOUR) return 'urgent'
+  if (ms < 8 * HOUR) return 'soon'
+  return 'none'
+}
+
+/** `2h 14m`, `48m`, `<1m`. Coarse on purpose — seconds would only twitch. */
+export function formatCountdown(ms: number): string {
+  const abs = Math.abs(ms)
+  const mins = Math.floor(abs / 60_000)
+  if (mins < 1) return '<1m'
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  if (h === 0) return `${m}m`
+  if (h < 24) return m === 0 ? `${h}h` : `${h}h ${m}m`
+  return `${Math.floor(h / 24)}d ${h % 24}h`
+}
+
+/**
+ * The countdown shown on a card, or null when the deadline has no hour and the
+ * bucket label already says everything useful.
+ */
+export function countdownLabel(notice: Notice, at: Date = new Date()): string | null {
+  const ms = msRemaining(notice, at)
+  if (ms === null || notice.done) return null
+  return ms < 0 ? `${formatCountdown(ms)} late` : `in ${formatCountdown(ms)}`
+}
+
 export interface NoticeFilter {
   category?: Category | 'all'
   kind?: NoticeKind

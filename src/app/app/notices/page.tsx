@@ -7,6 +7,8 @@ import { Plus, Search } from 'lucide-react'
 import { Page } from '@/components/AppShell'
 import { NoticeCard } from '@/components/notices/NoticeCard'
 import { CalendarFigure } from '@/components/figures/Figures'
+import { NotifyPrompt } from '@/components/notices/NotifyPrompt'
+import { useDeadlineNotifications } from '@/hooks/useDeadlineNotifications'
 import { useNotices, useSettings } from '@/hooks/useData'
 import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
@@ -46,6 +48,10 @@ export default function NoticesPage() {
   const [search, setSearch] = useState('')
 
   const counts = useMemo(() => countByCategory(notices), [notices])
+  const hasTimedDeadlines = notices.some((n) => !n.deletedAt && !n.done && n.dueTime)
+
+  // Fires reminders a configurable lead time before each timed cut-off.
+  useDeadlineNotifications(notices, settings)
 
   const groups = useMemo(
     () => groupNotices(filterNotices(notices, { category, kind, includeDone, search }), date),
@@ -64,6 +70,8 @@ export default function NoticesPage() {
           : 'Tests, assignments and forms for BITS and SST'
       }
     >
+      <NotifyPrompt settings={settings} hasTimedDeadlines={hasTimedDeadlines} />
+
       <NoticeComposer date={date} />
 
       <div className="mb-4 mt-4 flex flex-wrap items-center gap-2">

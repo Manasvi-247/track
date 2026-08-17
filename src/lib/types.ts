@@ -428,6 +428,8 @@ export type ThemeMode = 'light' | 'dark' | 'system'
 
 export interface NotificationPrefs {
   taskReminders: boolean
+  /** Minutes before a timed deadline to send its reminder. */
+  deadlineLeadMinutes: number
   revisionDigest: boolean
   /** `HH:mm` — when the daily revision digest fires. */
   revisionDigestTime: string
@@ -463,6 +465,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'updatedAt'> = {
   revisionDailyLimit: 20,
   notifications: {
     taskReminders: true,
+    deadlineLeadMinutes: 120,
     revisionDigest: true,
     revisionDigestTime: '09:00',
     longSessionNudge: false,

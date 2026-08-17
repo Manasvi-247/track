@@ -5,7 +5,9 @@ import { AlertTriangle, Check, Clock, RotateCcw, Trash2 } from 'lucide-react'
 import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
 import { CATEGORY_SOLID, NOTICE_KIND_TONE } from '@/lib/notices'
-import { bucketFor, whenLabel } from '@/domain/notices'
+import { bucketFor, countdownLabel, heatFor, type Heat } from '@/domain/notices'
+import { whenLabel } from '@/domain/notices'
+import { useNow } from '@/hooks/useNow'
 import { now } from '@/lib/id'
 import { prettyDate } from '@/lib/date'
 import { NOTICE_KIND_LABELS, type ISODate, type Notice } from '@/lib/types'
@@ -17,12 +19,36 @@ import { NOTICE_KIND_LABELS, type ISODate, type Notice } from '@/lib/types'
  * separable while scanning, without a legend and without spending the card's
  * only strong colour on decoration.
  */
+/** Border and chip treatment per heat level, hottest last. */
+const HEAT_BORDER: Record<Heat, string> = {
+  none: '',
+  soon: 'border-warn',
+  urgent: 'border-warn',
+  imminent: 'border-danger',
+  passed: 'border-danger',
+}
+
+const HEAT_CHIP: Record<Heat, string> = {
+  none: 'bg-surface-2 text-muted',
+  soon: 'bg-warn-soft text-warn-soft-fg',
+  urgent: 'bg-warn text-warn-fg',
+  imminent: 'bg-danger text-danger-fg',
+  passed: 'bg-danger text-danger-fg',
+}
+
 export function NoticeCard({ notice, today }: { notice: Notice; today: ISODate }) {
   const toast = useToast()
+  // Ticks so a countdown stays honest without a reload. Null until mounted,
+  // which keeps the server and client markup identical.
+  const nowTs = useNow(30_000)
+
   const bucket = bucketFor(notice, today)
   const overdue = bucket === 'overdue'
   const urgent = bucket === 'today' || bucket === 'tomorrow'
   const stripe = CATEGORY_SOLID[notice.category]
+
+  const heat = nowTs ? heatFor(notice, nowTs) : 'none'
+  const countdown = nowTs ? countdownLabel(notice, nowTs) : null
 
   async function toggleDone() {
     const done = !notice.done
@@ -34,11 +60,13 @@ export function NoticeCard({ notice, today }: { notice: Notice; today: ISODate }
     <div
       className={`relative flex items-center gap-3 overflow-hidden rounded-[12px] border
                   bg-surface py-2.5 pl-4 pr-2.5 transition-colors ${
-                    overdue
-                      ? 'border-danger'
-                      : urgent
-                        ? 'border-warn'
-                        : 'border-border hover:border-primary'
+                    heat !== 'none'
+                      ? HEAT_BORDER[heat]
+                      : overdue
+                        ? 'border-danger'
+                        : urgent
+                          ? 'border-warn'
+                          : 'border-border hover:border-primary'
                   } ${notice.done ? 'opacity-60' : ''}`}
     >
       <span
@@ -78,16 +106,19 @@ export function NoticeCard({ notice, today }: { notice: Notice; today: ISODate }
 
       {!notice.done && (
         <span
-          className={`chip shrink-0 ${
-            overdue
-              ? 'bg-danger text-danger-fg'
-              : urgent
-                ? 'bg-warn text-warn-fg'
-                : 'bg-surface-2 text-muted'
-          }`}
+          className={`chip shrink-0 tnum ${
+            countdown
+              ? HEAT_CHIP[heat]
+              : overdue
+                ? 'bg-danger text-danger-fg'
+                : urgent
+                  ? 'bg-warn text-warn-fg'
+                  : 'bg-surface-2 text-muted'
+          } ${heat === 'imminent' ? 'animate-softPulse' : ''}`}
         >
-          {overdue && <AlertTriangle size={10} />}
-          {whenLabel(notice.dueDate, today)}
+          {(overdue || heat === 'passed') && <AlertTriangle size={10} />}
+          {/* An exact countdown beats "today" whenever there is an hour to count to. */}
+          {countdown ?? whenLabel(notice.dueDate, today)}
         </span>
       )}
 
