@@ -1,3 +1,5 @@
+'use client'
+
 import { useEffect, useState } from 'react'
 import { Play, Square, X, Zap } from 'lucide-react'
 import { useTimer } from '@/store/timer'

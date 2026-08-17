@@ -65,7 +65,30 @@ export class TrackrDB extends Dexie {
   }
 }
 
-export const db = new TrackrDB()
+/**
+ * True only in a browser with IndexedDB.
+ *
+ * Client components are still rendered on the server for the initial HTML, so
+ * every data path has to tolerate there being no database at all.
+ */
+export const isBrowser =
+  typeof window !== 'undefined' && typeof indexedDB !== 'undefined'
+
+let instance: TrackrDB | null = null
+
+/**
+ * The database, created on first use in the browser.
+ *
+ * Lazy rather than module-scope so importing anything from the data layer
+ * during server rendering never constructs a Dexie instance.
+ */
+export function getDb(): TrackrDB {
+  if (!isBrowser) {
+    throw new Error('getDb() called outside the browser — guard with isBrowser')
+  }
+  if (!instance) instance = new TrackrDB()
+  return instance
+}
 
 /** The schema version stamped into exports, so imports can be validated. */
 export const SCHEMA_VERSION = 1

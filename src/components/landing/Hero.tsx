@@ -1,4 +1,6 @@
-import { Link } from 'react-router-dom'
+'use client'
+
+import Link from 'next/link'
 import { Button } from 'antd'
 import { ArrowRight } from 'lucide-react'
 import { Popper } from './Reveal'
@@ -63,7 +65,7 @@ export function Hero() {
         className="animate-rise mt-9 flex flex-wrap items-center justify-center gap-3"
         style={{ animationDelay: '.24s' }}
       >
-        <Link to="/app">
+        <Link href="/app">
           <Button type="primary" size="large" shape="round" className="!h-[46px] !px-8 !font-semibold">
             Open the app <ArrowRight size={15} className="ml-1 inline" />
           </Button>

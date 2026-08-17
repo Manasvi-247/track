@@ -1,3 +1,5 @@
+'use client'
+
 import { useLiveQuery } from 'dexie-react-hooks'
 import { repo } from '@/lib/repo'
 import { DEFAULT_SETTINGS, type Settings } from '@/lib/types'

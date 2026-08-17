@@ -4,9 +4,12 @@
 
 /* ==========================================================================
    Theme tokens
-   Light is the bare :root palette; [data-theme="dark"] redefines the same
-   token names. An inline script in index.html resolves "system" to a concrete
-   light/dark value before first paint, so there is never a flash.
+   Three states, resolved entirely in CSS so there is no first-paint flash and
+   no inline script:
+     1. no [data-theme]      → follow the OS via prefers-color-scheme
+     2. [data-theme="light"] → force light, even on a dark OS
+     3. [data-theme="dark"]  → force dark, even on a light OS
+   The attribute is only ever set when the user has made an explicit choice.
    ========================================================================== */
 :root {
   --bg: #faf9fe;
@@ -33,17 +36,23 @@
   --info-soft: #e7f4fc;
   --info-soft-fg: #256284;
 
-  --warn: #f1c878;
-  --warn-fg: #6b5115;
-  --warn-soft: #fdf3e0;
-  --warn-soft-fg: #7a5c19;
+  --warn: #f7dc6f;
+  --warn-fg: #63500f;
+  --warn-soft: #fef8e1;
+  --warn-soft-fg: #7a6214;
+
+  --pink: #f5b8ce;
+  --pink-fg: #8a2f52;
+  --pink-soft: #fceaf1;
+  --pink-soft-fg: #a34069;
 
   --danger: #e58a8a;
   --danger-fg: #7d2c2c;
   --danger-soft: #fbecec;
   --danger-soft-fg: #983939;
 
-  /* gradient partners for the display headline — darkened so they read on white */
+  /* gradient partners for display type — darkened so they read on white */
+  --grad-p: #d9769f;
   --grad-b: #4e9cd1;
   --grad-g: #4fae6b;
 
@@ -56,6 +65,66 @@
 
   --shadow-card: 0 1px 2px rgba(42, 36, 56, 0.05), 0 6px 18px rgba(42, 36, 56, 0.06);
   --shadow-lift: 0 1px 3px rgba(42, 36, 56, 0.06), 0 14px 32px rgba(42, 36, 56, 0.1);
+}
+
+/*
+ * Dark palette, defined once and applied in two situations. Keeping the body
+ * in a mixin-less stylesheet means repeating the selector rather than the
+ * values.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #131120;
+    --surface: #1c1930;
+    --surface-2: #262239;
+
+    --text: #edeaf7;
+    --muted: #9a93b5;
+    --border: #322d4a;
+
+    --primary: #a99bf0;
+    --primary-fg: #17132a;
+    --primary-soft: #2a2547;
+    --primary-soft-fg: #c4baf7;
+
+    --success: #7fc38f;
+    --success-fg: #0f2417;
+    --success-soft: #1b2e22;
+    --success-soft-fg: #9ed6ab;
+
+    --info: #7cbee8;
+    --info-fg: #0e2635;
+    --info-soft: #1e2a42;
+    --info-soft-fg: #9dd1f2;
+
+    --warn: #ebcb63;
+    --warn-fg: #2b2307;
+    --warn-soft: #302b14;
+    --warn-soft-fg: #f0d583;
+
+    --pink: #e79bb8;
+    --pink-fg: #2e101d;
+    --pink-soft: #3a2231;
+    --pink-soft-fg: #f2b9ce;
+
+    --danger: #e07c7c;
+    --danger-fg: #2e0e0e;
+    --danger-soft: #33201f;
+    --danger-soft-fg: #efa0a0;
+
+    --grad-p: #eba6c3;
+    --grad-b: #7cbee8;
+    --grad-g: #7fc38f;
+
+    --heat-0: #232037;
+    --heat-1: #2d4a37;
+    --heat-2: #3d6b4a;
+    --heat-3: #5b9268;
+    --heat-4: #83c493;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.3);
+    --shadow-lift: 0 1px 3px rgba(0, 0, 0, 0.4), 0 14px 32px rgba(0, 0, 0, 0.38);
+  }
 }
 
 [data-theme='dark'] {
@@ -82,16 +151,22 @@
   --info-soft: #1e2a42;
   --info-soft-fg: #9dd1f2;
 
-  --warn: #e0b15e;
-  --warn-fg: #2e2109;
-  --warn-soft: #2f2716;
-  --warn-soft-fg: #efc983;
+  --warn: #ebcb63;
+  --warn-fg: #2b2307;
+  --warn-soft: #302b14;
+  --warn-soft-fg: #f0d583;
+
+  --pink: #e79bb8;
+  --pink-fg: #2e101d;
+  --pink-soft: #3a2231;
+  --pink-soft-fg: #f2b9ce;
 
   --danger: #e07c7c;
   --danger-fg: #2e0e0e;
   --danger-soft: #33201f;
   --danger-soft-fg: #efa0a0;
 
+  --grad-p: #eba6c3;
   --grad-b: #7cbee8;
   --grad-g: #7fc38f;
 

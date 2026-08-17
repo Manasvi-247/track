@@ -1,3 +1,5 @@
+'use client'
+
 import { Page } from './AppShell'
 
 /** Temporary stand-in for a route that lands in a later build phase. */

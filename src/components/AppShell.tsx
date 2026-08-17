@@ -1,8 +1,12 @@
-import { NavLink, Outlet } from 'react-router-dom'
+'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import {
   BarChart3,
   BookOpen,
   CalendarDays,
+  ClipboardList,
   LayoutDashboard,
   ListChecks,
   RotateCcw,
@@ -15,27 +19,28 @@ import { ThemeToggle } from './ThemeToggle'
 import { TimerWidget } from './TimerWidget'
 
 interface NavEntry {
-  to: string
+  href: string
   label: string
   icon: LucideIcon
-  /** Shown in the mobile tab bar too. */
+  /** Also shown in the mobile tab bar. */
   primary?: boolean
 }
 
 const NAV: NavEntry[] = [
-  { to: '/app', label: 'Dashboard', icon: LayoutDashboard, primary: true },
-  { to: '/app/tasks', label: 'Tasks', icon: ListChecks, primary: true },
-  { to: '/app/calendar', label: 'Calendar', icon: CalendarDays },
-  { to: '/app/trackers', label: 'Trackers', icon: Table2, primary: true },
-  { to: '/app/goals', label: 'Goals', icon: Target },
-  { to: '/app/revision', label: 'Revision', icon: RotateCcw, primary: true },
-  { to: '/app/library', label: 'Library', icon: BookOpen },
-  { to: '/app/insights', label: 'Insights', icon: BarChart3 },
+  { href: '/app', label: 'Dashboard', icon: LayoutDashboard, primary: true },
+  { href: '/app/tasks', label: 'Tasks', icon: ListChecks, primary: true },
+  { href: '/app/notices', label: 'Notice board', icon: ClipboardList, primary: true },
+  { href: '/app/calendar', label: 'Calendar', icon: CalendarDays },
+  { href: '/app/trackers', label: 'Trackers', icon: Table2, primary: true },
+  { href: '/app/goals', label: 'Goals', icon: Target },
+  { href: '/app/revision', label: 'Revision', icon: RotateCcw },
+  { href: '/app/library', label: 'Library', icon: BookOpen },
+  { href: '/app/insights', label: 'Insights', icon: BarChart3 },
 ]
 
-const linkClass = (isActive: boolean) =>
+const linkClass = (active: boolean) =>
   `flex items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] transition-colors ${
-    isActive
+    active
       ? 'bg-primary-soft text-primary font-semibold'
       : 'text-muted hover:bg-surface-2 hover:text-foreground'
   }`
@@ -45,31 +50,39 @@ export function Logo({ withWordmark = true }: { withWordmark?: boolean }) {
     <span className="flex items-center gap-2 font-bold tracking-[-0.01em]">
       <span
         className="inline-block h-5 w-5 rounded-md"
-        style={{ background: 'linear-gradient(135deg, var(--primary), var(--info))' }}
+        style={{ background: 'linear-gradient(135deg, var(--primary), var(--pink) 55%, var(--info))' }}
       />
       {withWordmark && <span className="text-[15px]">Trackr</span>}
     </span>
   )
 }
 
-export function AppShell() {
+function useIsActive() {
+  const pathname = usePathname()
+  return (href: string) => (href === '/app' ? pathname === '/app' : pathname.startsWith(href))
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const isActive = useIsActive()
+
   return (
     <div className="min-h-dvh md:flex">
-      {/* Desktop sidebar */}
       <aside
-        className="sticky top-0 hidden h-dvh w-[188px] shrink-0 flex-col gap-0.5
+        className="sticky top-0 hidden h-dvh w-[194px] shrink-0 flex-col gap-0.5
                    border-r border-border bg-surface p-2.5 md:flex"
       >
         <div className="px-2.5 pb-3.5 pt-1">
-          <Logo />
+          <Link href="/">
+            <Logo />
+          </Link>
         </div>
 
         <nav className="flex flex-col gap-0.5">
-          {NAV.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/app'} className={({ isActive }) => linkClass(isActive)}>
+          {NAV.map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} className={linkClass(isActive(href))}>
               <Icon size={15} strokeWidth={2} />
               {label}
-            </NavLink>
+            </Link>
           ))}
         </nav>
 
@@ -77,52 +90,44 @@ export function AppShell() {
 
         <div className="flex items-center gap-2 px-1 pb-1">
           <ThemeToggle />
-          <NavLink
-            to="/app/settings"
-            className={({ isActive }) => `${linkClass(isActive)} flex-1`}
-          >
+          <Link href="/app/settings" className={`${linkClass(isActive('/app/settings'))} flex-1`}>
             <SettingsIcon size={15} strokeWidth={2} />
             Settings
-          </NavLink>
+          </Link>
         </div>
       </aside>
 
-      {/* Mobile top bar */}
       <header
         className="sticky top-0 z-30 flex items-center gap-3 border-b border-border
                    bg-surface px-4 py-3 md:hidden"
       >
-        <Logo />
+        <Link href="/">
+          <Logo />
+        </Link>
         <div className="flex-1" />
         <ThemeToggle />
-        <NavLink to="/app/settings" aria-label="Settings" className="text-muted hover:text-foreground">
+        <Link href="/app/settings" aria-label="Settings" className="text-muted hover:text-foreground">
           <SettingsIcon size={18} />
-        </NavLink>
+        </Link>
       </header>
 
-      <main className="min-w-0 flex-1 pb-24 md:pb-10">
-        <Outlet />
-      </main>
+      <main className="min-w-0 flex-1 pb-24 md:pb-10">{children}</main>
 
-      {/* Mobile tab bar */}
       <nav
         className="fixed inset-x-0 bottom-0 z-30 flex items-stretch justify-around
                    border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {NAV.filter((n) => n.primary).map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/app'}
-            className={({ isActive }) =>
-              `flex flex-1 flex-col items-center gap-1 py-2 text-[10px] font-medium transition-colors ${
-                isActive ? 'text-primary' : 'text-muted'
-              }`
-            }
+        {NAV.filter((n) => n.primary).map(({ href, label, icon: Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            className={`flex flex-1 flex-col items-center gap-1 py-2 text-[10px] font-medium transition-colors ${
+              isActive(href) ? 'text-primary' : 'text-muted'
+            }`}
           >
             <Icon size={18} strokeWidth={2} />
             {label}
-          </NavLink>
+          </Link>
         ))}
       </nav>
 

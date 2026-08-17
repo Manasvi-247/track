@@ -1,5 +1,5 @@
 import type { Table } from 'dexie'
-import { db } from './db'
+import { getDb, isBrowser, type TrackrDB } from './db'
 import { now, uuidv7 } from './id'
 import { DEFAULT_SETTINGS, type Entity, type Settings } from './types'
 
@@ -9,6 +9,10 @@ import { DEFAULT_SETTINGS, type Entity, type Settings } from './types'
  * Components and hooks never touch Dexie directly — every read and write goes
  * through here. That keeps the swap point for a future sync backend down to a
  * single module.
+ *
+ * Tables are resolved lazily through a getter so that importing this module
+ * during server rendering never constructs a database, and every method is a
+ * no-op off the browser.
  */
 
 export type NewOf<T extends Entity> = Omit<T, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'> &
@@ -18,7 +22,6 @@ export type NewOf<T extends Entity> = Omit<T, 'id' | 'createdAt' | 'updatedAt' |
 export const alive = <T extends Entity>(row: T): boolean => !row.deletedAt
 
 export interface Crud<T extends Entity> {
-  table: Table<T, string>
   all(): Promise<T[]>
   get(id: string): Promise<T | undefined>
   create(data: NewOf<T>): Promise<T>
@@ -26,11 +29,15 @@ export interface Crud<T extends Entity> {
   update(id: string, patch: Partial<T>): Promise<void>
   remove(id: string): Promise<void>
   restore(id: string): Promise<void>
-  /** Permanently drops the row. Only used by import/compaction. */
+  /** Permanently drops the row. Only used by import and compaction. */
   hardRemove(id: string): Promise<void>
 }
 
-function crud<T extends Entity>(table: Table<T, string>): Crud<T> {
+type TableOf<T extends Entity> = (db: TrackrDB) => Table<T, string>
+
+function crud<T extends Entity>(pick: TableOf<T>): Crud<T> {
+  const table = () => pick(getDb())
+
   const stamp = (data: NewOf<T>): T => {
     const ts = now()
     return {
@@ -43,76 +50,98 @@ function crud<T extends Entity>(table: Table<T, string>): Crud<T> {
   }
 
   return {
-    table,
     async all() {
-      return (await table.toArray()).filter(alive)
+      if (!isBrowser) return []
+      return (await table().toArray()).filter(alive)
     },
     async get(id) {
-      const row = await table.get(id)
+      if (!isBrowser) return undefined
+      const row = await table().get(id)
       return row && alive(row) ? row : undefined
     },
     async create(data) {
       const row = stamp(data)
-      await table.add(row)
+      if (!isBrowser) return row
+      await table().add(row)
       return row
     },
     async createMany(data) {
       const rows = data.map(stamp)
-      await table.bulkAdd(rows)
+      if (!isBrowser) return rows
+      await table().bulkAdd(rows)
       return rows
     },
     async update(id, patch) {
-      await table.update(id, { ...patch, updatedAt: now() } as never)
+      if (!isBrowser) return
+      await table().update(id, { ...patch, updatedAt: now() } as never)
     },
     async remove(id) {
+      if (!isBrowser) return
       const ts = now()
-      await table.update(id, { deletedAt: ts, updatedAt: ts } as never)
+      await table().update(id, { deletedAt: ts, updatedAt: ts } as never)
     },
     async restore(id) {
-      await table.update(id, { deletedAt: null, updatedAt: now() } as never)
+      if (!isBrowser) return
+      await table().update(id, { deletedAt: null, updatedAt: now() } as never)
     },
     async hardRemove(id) {
-      await table.delete(id)
+      if (!isBrowser) return
+      await table().delete(id)
     },
   }
 }
 
 /** Settings is a singleton row rather than a collection. */
 const settingsRepo = {
+  /**
+   * Read-only on purpose.
+   *
+   * This runs inside `useLiveQuery`, which executes in a read transaction —
+   * seeding a missing row here would throw a ReadOnlyError. A missing row
+   * simply reads as the defaults; `ensure()` persists them separately.
+   */
   async get(): Promise<Settings> {
-    const existing = await db.settings.get('settings')
-    if (existing) {
-      // Merge in any keys added by a later app version.
-      return { ...DEFAULT_SETTINGS, ...existing, id: 'settings' }
+    const fallback: Settings = { ...DEFAULT_SETTINGS, updatedAt: now() }
+    if (!isBrowser) return fallback
+
+    const existing = await getDb().settings.get('settings')
+    if (!existing) return fallback
+    // Merge so keys added by a later app version get their defaults.
+    return { ...DEFAULT_SETTINGS, ...existing, id: 'settings' }
+  },
+
+  /** Writes the default row if none exists. Called once at startup. */
+  async ensure(): Promise<void> {
+    if (!isBrowser) return
+    const existing = await getDb().settings.get('settings')
+    if (!existing) {
+      await getDb().settings.put({ ...DEFAULT_SETTINGS, updatedAt: now() })
     }
-    const fresh: Settings = { ...DEFAULT_SETTINGS, updatedAt: now() }
-    await db.settings.put(fresh)
-    return fresh
   },
   async update(patch: Partial<Omit<Settings, 'id'>>): Promise<Settings> {
     const current = await settingsRepo.get()
     const next: Settings = { ...current, ...patch, id: 'settings', updatedAt: now() }
-    await db.settings.put(next)
+    if (isBrowser) await getDb().settings.put(next)
     return next
   },
 }
 
 export const repo = {
-  tasks: crud(db.tasks),
-  taskCompletions: crud(db.taskCompletions),
-  trackers: crud(db.trackers),
-  trackerEntries: crud(db.trackerEntries),
-  focusSessions: crud(db.focusSessions),
-  distractions: crud(db.distractions),
-  goals: crud(db.goals),
-  routineTemplates: crud(db.routineTemplates),
-  revisionItems: crud(db.revisionItems),
-  resources: crud(db.resources),
-  notes: crud(db.notes),
-  dayMarks: crud(db.dayMarks),
-  notices: crud(db.notices),
-  xpEvents: crud(db.xpEvents),
-  badges: crud(db.badges),
+  tasks: crud((d) => d.tasks),
+  taskCompletions: crud((d) => d.taskCompletions),
+  trackers: crud((d) => d.trackers),
+  trackerEntries: crud((d) => d.trackerEntries),
+  focusSessions: crud((d) => d.focusSessions),
+  distractions: crud((d) => d.distractions),
+  goals: crud((d) => d.goals),
+  routineTemplates: crud((d) => d.routineTemplates),
+  revisionItems: crud((d) => d.revisionItems),
+  resources: crud((d) => d.resources),
+  notes: crud((d) => d.notes),
+  dayMarks: crud((d) => d.dayMarks),
+  notices: crud((d) => d.notices),
+  xpEvents: crud((d) => d.xpEvents),
+  badges: crud((d) => d.badges),
   settings: settingsRepo,
 }
 

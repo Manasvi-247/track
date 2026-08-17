@@ -1,3 +1,5 @@
+'use client'
+
 import { useReveal } from '@/hooks/useReveal'
 
 /** Fades and lifts its children in the first time they reach the viewport. */

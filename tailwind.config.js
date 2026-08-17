@@ -31,6 +31,11 @@ export default {
         'warn-soft': 'var(--warn-soft)',
         'warn-soft-fg': 'var(--warn-soft-fg)',
 
+        pink: 'var(--pink)',
+        'pink-fg': 'var(--pink-fg)',
+        'pink-soft': 'var(--pink-soft)',
+        'pink-soft-fg': 'var(--pink-soft-fg)',
+
         danger: 'var(--danger)',
         'danger-fg': 'var(--danger-fg)',
         'danger-soft': 'var(--danger-soft)',

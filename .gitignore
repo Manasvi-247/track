@@ -19,3 +19,8 @@ pnpm-debug.log*
 
 # scratch preview copy of the design artifact
 design-preview.html
+
+# next
+.next
+next-env.d.ts
+out

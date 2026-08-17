@@ -1,5 +1,7 @@
+'use client'
+
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import Link from 'next/link'
 import { Button } from 'antd'
 import { Logo } from '@/components/AppShell'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -37,7 +39,7 @@ export function Nav() {
                         : 'mt-4 border border-transparent'
                     }`}
       >
-        <Link to="/" className="pl-1.5">
+        <Link href="/" className="pl-1.5">
           <Logo />
         </Link>
 
@@ -59,7 +61,7 @@ export function Nav() {
         <div className="flex-1" />
 
         <ThemeToggle />
-        <Link to="/app">
+        <Link href="/app">
           <Button type="primary" shape="round" className="!font-semibold">
             Open the app
           </Button>

@@ -1,3 +1,5 @@
+'use client'
+
 import { useSmoothScroll } from '@/hooks/useSmoothScroll'
 import { Nav } from '@/components/landing/Nav'
 import { Hero } from '@/components/landing/Hero'
@@ -19,7 +21,7 @@ import {
  * slides up over it and the rest of the page proves the claim. Inertial
  * scrolling ties the whole thing to the wheel.
  */
-export function Landing() {
+export default function LandingPage() {
   useSmoothScroll()
 
   return (

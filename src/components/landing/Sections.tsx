@@ -1,4 +1,6 @@
-import { Link } from 'react-router-dom'
+'use client'
+
+import Link from 'next/link'
 import { Button } from 'antd'
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Clock, Table2 } from 'lucide-react'
 import { DropIn, Popper, Reveal, SplitText } from './Reveal'
@@ -214,7 +216,7 @@ export function FinalCta() {
             <p className="mx-auto mt-5 max-w-[48ch] text-[14.5px] text-white/85 md:text-[16px]">
               No teams, no seats, no sync conflicts. Open it and start tracking.
             </p>
-            <Link to="/app" className="mt-9 inline-block">
+            <Link href="/app" className="mt-9 inline-block">
               <Button
                 size="large"
                 shape="round"
