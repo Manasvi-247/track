@@ -189,6 +189,80 @@
     @apply pointer-events-none absolute rounded-full blur-[64px];
     opacity: 0.4;
   }
+
+  /*
+   * Marketing display type: large and light rather than large and heavy.
+   * At these sizes weight reads as shouting, so the size carries the emphasis
+   * and the thin strokes keep it elegant.
+   */
+  .display {
+    font-weight: 300;
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+    text-wrap: balance;
+  }
+
+  /* Scroll reveal — see useReveal(). */
+  .reveal {
+    opacity: 0;
+    transform: translateY(28px);
+    transition:
+      opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+  }
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Per-character reveal, staggered so the word writes itself left to right. */
+  .char {
+    display: inline-block;
+    opacity: 0;
+    transform: translateX(-0.38em);
+    transition:
+      opacity 0.5s ease,
+      transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+  }
+  .char.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Labels that fall in from above and settle with a slight overshoot. */
+  .drop-in {
+    opacity: 0;
+    transform: translateY(-30px) rotate(var(--pop-rot, 0deg));
+    transition:
+      opacity 0.4s ease,
+      transform 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
+    will-change: opacity, transform;
+  }
+  .drop-in.is-visible {
+    opacity: 1;
+    transform: translateY(0) rotate(var(--pop-rot, 0deg));
+  }
+
+  /* Decorative objects that pop in beside the big words. */
+  .popper {
+    opacity: 0;
+    transform: scale(0.5) rotate(var(--pop-rot, -12deg));
+    transition:
+      opacity 0.5s ease,
+      transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .popper.is-visible {
+    opacity: 1;
+    transform: scale(1) rotate(var(--pop-rot, -12deg));
+  }
+
+  /* A stacked panel that slides up over the section behind it. */
+  .stack-panel {
+    @apply relative z-10 rounded-t-[30px] bg-background;
+    box-shadow: 0 -24px 60px -20px rgba(0, 0, 0, 0.22);
+  }
 }
 
 [data-theme='dark'] .ambient-blob {
