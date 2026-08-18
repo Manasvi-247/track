@@ -43,6 +43,8 @@ import {
   type ImportMode,
 } from '@/domain/backup'
 import { requestPersistence } from '@/lib/db'
+import { seedSampleData, wipeEverything } from '@/lib/seed'
+import { Beaker } from 'lucide-react'
 import type { ThemeMode } from '@/lib/types'
 
 export default function SettingsPage() {
@@ -60,6 +62,7 @@ export default function SettingsPage() {
         <RevisionSection settings={settings} patch={patch} />
         <DataSection settings={settings} />
         <StorageSection />
+        <SampleDataSection />
       </div>
     </Page>
   )
@@ -543,6 +546,66 @@ function StorageSection() {
           </Popconfirm>
         </Row>
       </div>
+    </Section>
+  )
+}
+
+/**
+ * Sample data.
+ *
+ * Kept out of the way at the bottom of Settings, and explicit that it adds to
+ * whatever is already there — a demo that silently replaced real work would be
+ * a poor trade for a tidier-looking chart.
+ */
+function SampleDataSection() {
+  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+
+  return (
+    <Section title="Sample data" tone="pink">
+      <Row
+        label="Fill the app with three months of history"
+        hint="Sessions, tasks, trackers, deadlines, goals and revision items — enough to make every chart meaningful. Added alongside your own data, not instead of it."
+      >
+        <Button
+          icon={<Beaker size={14} />}
+          shape="round"
+          loading={busy}
+          onClick={async () => {
+            setBusy(true)
+            try {
+              const s = await seedSampleData(90)
+              toast.success(
+                `Added ${s.sessions} sessions, ${s.completions} completions and ${s.trackerRows} tracker rows`,
+              )
+            } catch {
+              toast.error('Could not write the sample data')
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          Load sample data
+        </Button>
+      </Row>
+
+      <Row label="Start clean" hint="Clears every table, including anything you added yourself.">
+        <Popconfirm
+          title="Erase everything?"
+          description="Export first if any of it matters."
+          okText="Erase"
+          okButtonProps={{ danger: true }}
+          onConfirm={async () => {
+            await wipeEverything()
+            toast.success('Cleared — reloading')
+            window.setTimeout(() => window.location.reload(), 700)
+          }}
+        >
+          <Button danger shape="round">
+            Clear all data
+          </Button>
+        </Popconfirm>
+      </Row>
     </Section>
   )
 }
