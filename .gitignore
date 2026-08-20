@@ -26,3 +26,7 @@ next-env.d.ts
 out
 *.tsbuildinfo
 .next-verify
+
+# secrets
+.env
+.env.local
