@@ -108,6 +108,14 @@ describe('presentation helpers', () => {
     expect(noteExcerpt('')).toBe('')
   })
 
+  it('strips inline marks, not just the leading ones', () => {
+    // A bold run starting inside a numbered item used to leave "NF** — ..."
+    expect(noteExcerpt('1. **1NF** — atomic values only')).toBe('1NF — atomic values only')
+    expect(noteExcerpt('use a `priority queue` here')).toBe('use a priority queue here')
+    expect(noteExcerpt('see [the docs](https://x.com) now')).toBe('see the docs now')
+    expect(noteExcerpt('*emphasис* kept plain')).toBe('emphasис kept plain')
+  })
+
   it('truncates a long excerpt', () => {
     expect(noteExcerpt('x'.repeat(200), 20).endsWith('…')).toBe(true)
   })

@@ -80,12 +80,29 @@ export function tagCloud(resources: Resource[], notes: Note[]): { tag: string; c
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
 }
 
-/** First non-empty line of a note body, for the card preview. */
+/**
+ * First meaningful line of a note body, as plain text.
+ *
+ * Strips inline marks as well as the leading ones — dropping only the prefix
+ * left previews like "NF** — atomic values" where a bold run had started
+ * inside a numbered item.
+ */
 export function noteExcerpt(body: string, max = 140): string {
-  const line = body
-    .split('\n')
-    .map((l) => l.replace(/^[#>\-*\d.\s]+/, '').trim())
-    .find((l) => l.length > 0)
+  const plain = (line: string) =>
+    line
+      // leading list markers, heading hashes and quote carets
+      .replace(/^[#>\s]*/, '')
+      .replace(/^(?:[-*+]|\d+\.)\s+/, '')
+      // inline emphasis, code and link syntax
+      .replace(/\*\*([^*]*)\*\*/g, '$1')
+      .replace(/\*([^*]*)\*/g, '$1')
+      .replace(/`([^`]*)`/g, '$1')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      // any stray marks left over from an unbalanced run
+      .replace(/[*`_]/g, '')
+      .trim()
+
+  const line = body.split('\n').map(plain).find((l) => l.length > 0)
   if (!line) return ''
   return line.length > max ? `${line.slice(0, max).trimEnd()}…` : line
 }
