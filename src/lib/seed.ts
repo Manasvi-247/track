@@ -47,6 +47,8 @@ export interface SeedSummary {
   notices: number
   goals: number
   revisionItems: number
+  resources: number
+  notes: number
 }
 
 const TASK_TITLES = [
@@ -102,6 +104,8 @@ export async function seedSampleData(days = 90): Promise<SeedSummary> {
     notices: 0,
     goals: 0,
     revisionItems: 0,
+    resources: 0,
+    notes: 0,
   }
 
   /* ------------------------------------------------------------- tasks */
@@ -278,6 +282,47 @@ export async function seedSampleData(days = 90): Promise<SeedSummary> {
   )
   await repo.revisionItems.createMany(revision)
   summary.revisionItems = revision.length
+
+  /* ----------------------------------------------------------- library */
+  const resources: Parameters<typeof repo.resources.createMany>[0] = [
+    { title: 'Graph algorithms, visually', url: 'https://www.youtube.com/watch?v=graphs', kind: 'video', tags: ['dsa', 'graphs'], status: 'in-progress', rating: 4, notes: 'Best explanation of Dijkstra I have found' },
+    { title: 'Designing Data-Intensive Applications', url: 'https://dataintensive.net/', kind: 'book', tags: ['systems', 'databases'], status: 'in-progress', rating: 5 },
+    { title: 'Operating Systems: Three Easy Pieces', url: 'https://pages.cs.wisc.edu/~remzi/OSTEP/', kind: 'book', tags: ['os'], status: 'to-consume', rating: null },
+    { title: 'SQL joins explained', url: 'https://example.com/sql-joins', kind: 'article', tags: ['databases'], status: 'done', rating: 3 },
+    { title: 'Take U Forward A2Z sheet', url: 'https://takeuforward.org/', kind: 'course', tags: ['dsa'], status: 'in-progress', rating: 5, notes: 'The whole plan lives here' },
+    { title: 'Computer Networking top-down', kind: 'pdf', tags: ['networks'], status: 'to-consume', rating: null },
+  ]
+  await repo.resources.createMany(resources)
+
+  const notes: Parameters<typeof repo.notes.createMany>[0] = [
+    {
+      title: 'Dijkstra vs Bellman-Ford',
+      body: '# When to use which\n\n- **Dijkstra** needs non-negative weights and a `priority queue`\n- **Bellman-Ford** copes with negatives and detects cycles\n\n> Bellman-Ford is O(VE), so reach for it only when you must.',
+      tags: ['graphs', 'dsa'],
+      pinned: true,
+    },
+    {
+      title: 'Normal forms, briefly',
+      body: '1. **1NF** — atomic values only\n2. **2NF** — no partial dependency on a composite key\n3. **3NF** — no transitive dependency\n4. **BCNF** — every determinant is a candidate key',
+      tags: ['databases'],
+      pinned: false,
+    },
+    {
+      title: 'Sliding window template',
+      body: 'Grow the right edge, shrink the left while the window is invalid.\n\n```\nfor r in range(n):\n    add(r)\n    while invalid():\n        remove(l); l += 1\n    best = max(best, r - l + 1)\n```',
+      tags: ['dsa', 'patterns'],
+      pinned: false,
+    },
+    {
+      title: 'Deadlock: the four conditions',
+      body: 'All four must hold at once:\n\n- mutual exclusion\n- hold and wait\n- no preemption\n- circular wait\n\nBreak any one and deadlock cannot occur.',
+      tags: ['os'],
+      pinned: false,
+    },
+  ]
+  await repo.notes.createMany(notes)
+  summary.resources = resources.length
+  summary.notes = notes.length
 
   /* ---------------------------------------------------------------- xp */
   const xp: Parameters<typeof repo.xpEvents.createMany>[0] = []

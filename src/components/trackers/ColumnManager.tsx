@@ -94,6 +94,7 @@ export function ColumnManager({
       title={`Columns · ${tracker.name}`}
       open={open}
       onCancel={onClose}
+      destroyOnHidden
       footer={<Button onClick={onClose}>Done</Button>}
       width={640}
     >

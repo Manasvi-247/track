@@ -89,6 +89,7 @@ export function CategoryManager({
       title="Task categories"
       open={open}
       onCancel={onClose}
+      destroyOnHidden
       footer={<Button onClick={onClose}>Done</Button>}
       width={560}
     >

@@ -125,6 +125,7 @@ export function GoalForm({
       title={goal ? 'Edit goal' : 'New goal'}
       open={open}
       onCancel={onClose}
+      destroyOnHidden
       onOk={save}
       okText={goal ? 'Save' : 'Set goal'}
       confirmLoading={saving}
