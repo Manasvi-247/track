@@ -1,8 +1,8 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import { App as AntApp, ConfigProvider, theme as antdTheme } from 'antd'
-import { useTheme } from '@/store/theme'
+import { syncTheme, useTheme } from '@/store/theme'
 
 /**
  * Bridges the CSS custom-property palette into Ant Design.
@@ -16,18 +16,18 @@ import { useTheme } from '@/store/theme'
  * value as a fallback. The first client render reads the real thing.
  */
 const SSR_FALLBACK: Record<string, string> = {
-  '--primary': '#8b7fd4',
-  '--success-soft-fg': '#336943',
-  '--info-soft-fg': '#256284',
+  '--primary': '#92c7ec',
+  '--success-soft-fg': '#2e7048',
+  '--info-soft-fg': '#5a4ba8',
   '--warn-soft-fg': '#7a6214',
-  '--danger-soft-fg': '#983939',
-  '--bg': '#faf9fe',
-  '--text': '#2a2438',
+  '--danger-soft-fg': '#a63e3e',
+  '--bg': '#fafbfd',
+  '--text': '#232830',
   '--surface': '#ffffff',
-  '--surface-2': '#f3f1fb',
-  '--border': '#e6e2f4',
-  '--muted': '#6e6787',
-  '--primary-soft': '#ede9fa',
+  '--surface-2': '#f1f4f9',
+  '--border': '#e4e9f0',
+  '--muted': '#697586',
+  '--primary-soft': '#e7f1fb',
 }
 
 function cssVar(name: string): string {
@@ -38,6 +38,28 @@ function cssVar(name: string): string {
 
 export function AntdProvider({ children }: { children: React.ReactNode }) {
   const resolved = useTheme((s) => s.resolved)
+
+  /*
+   * Two things have to happen before the browser paints, or the controls come
+   * out in the opposite theme to the page.
+   *
+   * The store starts at "light" so the server and the first client render
+   * agree, but CSS has already resolved the *real* theme from the OS. Left
+   * alone, a dark-OS visitor gets a dark page with light inputs. Syncing here
+   * rather than in a passive effect closes that gap before anything is drawn.
+   *
+   * The `hydrated` flag exists because syncing does not always change
+   * `resolved` — on a light OS it stays "light" and the memo below would never
+   * re-run, leaving the token values that were read during server rendering.
+   * Flipping it guarantees one re-read of the real custom properties whatever
+   * the theme turns out to be.
+   */
+  const [hydrated, setHydrated] = useState(false)
+
+  useLayoutEffect(() => {
+    syncTheme()
+    setHydrated(true)
+  }, [])
 
   const config = useMemo(() => {
     const isDark = resolved === 'dark'
@@ -83,7 +105,7 @@ export function AntdProvider({ children }: { children: React.ReactNode }) {
         Progress: { defaultColor: cssVar('--primary') },
       },
     }
-  }, [resolved])
+  }, [resolved, hydrated])
 
   return (
     <ConfigProvider theme={config}>

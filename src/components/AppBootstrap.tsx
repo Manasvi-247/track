@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { useTimer } from '@/store/timer'
-import { syncTheme, watchSystemTheme } from '@/store/theme'
+import { watchSystemTheme } from '@/store/theme'
 import { requestPersistence } from '@/lib/db'
 
 /**
@@ -20,9 +20,6 @@ export function AppBootstrap() {
   const hydrate = useTimer((s) => s.hydrate)
 
   useEffect(() => {
-    // CSS has already painted the correct palette; bring the store in line so
-    // Ant Design picks the matching algorithm.
-    syncTheme()
     void hydrate()
     void requestPersistence()
     return watchSystemTheme()
