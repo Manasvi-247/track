@@ -1,5 +1,5 @@
 import { getDb, isBrowser } from '@/lib/db'
-import { repo } from '@/lib/repo'
+import { backendMode, repo } from '@/lib/repo'
 import { now } from '@/lib/id'
 import { attachments } from '@/lib/attachments'
 import type { ActivityKind, ID, Task, TaskAttachment } from '@/lib/types'
@@ -10,12 +10,26 @@ const REF_PREFIX = 'TRK'
 /**
  * Allocates the next task reference.
  *
- * Read-and-increment happens inside one readwrite transaction so two rapid
+ * Read-and-increment is a single atomic step in both backends, so two rapid
  * creates can't be handed the same number. References are never reused, even
  * when a task is deleted — a stale `TRK-42` in a note should not silently come
  * to mean something else.
+ *
+ * Signed in, the counter has to be the server's: a fresh browser's local
+ * counter starts at zero, which would hand out `TRK-1` again and collide with
+ * the per-user unique index on the account's existing tasks.
  */
 export async function nextTaskRef(): Promise<string> {
+  if (backendMode() === 'server') {
+    const res = await fetch('/api/counter/taskRef', {
+      method: 'POST',
+      credentials: 'same-origin',
+    })
+    if (!res.ok) throw new Error(`Could not allocate a task reference: ${res.status}`)
+    const { value } = (await res.json()) as { value: number }
+    return `${REF_PREFIX}-${value}`
+  }
+
   if (!isBrowser) return `${REF_PREFIX}-1`
   const db = getDb()
   let value = 1

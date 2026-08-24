@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Next writes CLAUDE.md/AGENTS.md into the repo root on every dev boot.
+  agentRules: false,
+
   /*
    * A production build run while `next dev` is live will otherwise write over
    * the dev server's own module cache in .next, and the dev server carries on

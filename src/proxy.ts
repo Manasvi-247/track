@@ -19,7 +19,12 @@ export function proxy(request: NextRequest) {
    * guarding the app would only lock its owner out of it. Protection switches
    * itself on the moment credentials exist.
    */
-  if (!process.env.AUTH_GOOGLE_ID) return NextResponse.next()
+  // Fail open until sign-in can actually succeed. Checking only the client id
+  // armed the gate while the secret was still blank, which locked the app
+  // behind a sign-in button that could never work.
+  if (!process.env.AUTH_GOOGLE_ID || !process.env.AUTH_GOOGLE_SECRET) {
+    return NextResponse.next()
+  }
 
   const hasSession =
     request.cookies.has('authjs.session-token') ||

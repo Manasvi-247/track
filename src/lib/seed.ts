@@ -166,9 +166,16 @@ export async function seedSampleData(days = 90): Promise<SeedSummary> {
       }
     }
 
+    // One completion per task per day. Picking at random used to let the same
+    // task be marked done twice on one date, which double-counts its XP and
+    // its contribution to the day's total.
+    const doneToday = new Set<string>()
     for (let i = 0; i < between(r, 1, 4); i++) {
+      const taskId = pick(r, taskIds)
+      if (doneToday.has(taskId)) continue
+      doneToday.add(taskId)
       completions.push({
-        taskId: pick(r, taskIds),
+        taskId,
         date,
         status: 'done',
         completedAt: at(back, 21),

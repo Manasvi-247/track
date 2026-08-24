@@ -15,6 +15,7 @@ import {
   Target,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { AccountMenu, type SessionUser } from './AccountMenu'
 import { ThemeToggle } from './ThemeToggle'
 import { TimerWidget } from './TimerWidget'
 
@@ -64,7 +65,13 @@ function useIsActive() {
   return (href: string) => (href === '/app' ? pathname === '/app' : pathname.startsWith(href))
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  user = null,
+}: {
+  children: React.ReactNode
+  user?: SessionUser | null
+}) {
   const isActive = useIsActive()
 
   return (
@@ -89,6 +96,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="flex-1" />
+
+        <div className="mb-1 border-t border-border pt-1.5">
+          <AccountMenu user={user} />
+        </div>
 
         <div className="flex items-center gap-2 px-1 pb-1">
           <ThemeToggle />

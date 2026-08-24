@@ -1,135 +1,175 @@
 'use client'
 
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { repo } from '@/lib/repo'
-import { DEFAULT_SETTINGS, type Settings } from '@/lib/types'
+import { backendMode, onBackendModeChange, repo } from '@/lib/repo'
+import { localRepo } from '@/lib/localRepo'
+import { alive } from '@/lib/repoTypes'
+import { ensureLoaded, snapshot, subscribe } from '@/lib/tableCache'
+import { subscribeSettings, settingsSnapshot, httpRepo } from '@/lib/httpRepo'
+import { DEFAULT_SETTINGS, type Entity, type Settings } from '@/lib/types'
 import { now } from '@/lib/id'
 
 /**
  * Live reads.
  *
- * Every hook re-runs automatically when the underlying tables change, so no
- * screen ever has to invalidate or refetch by hand.
+ * Every hook re-runs when its table changes, so no screen invalidates or
+ * refetches by hand. Which store it is reading from depends on whether you are
+ * signed in, and both paths are wired on every render rather than chosen with
+ * a conditional — signing in flips the mode mid-session, and swapping which
+ * hook gets called would break React's hook order.
  */
+
+type CollectionName = Exclude<keyof typeof localRepo, 'settings'>
+
+const EMPTY: readonly never[] = Object.freeze([])
+
+/** Re-renders when the backend flips, so a sign-in swaps the data source. */
+function useBackendMode() {
+  return useSyncExternalStore(onBackendModeChange, backendMode, () => 'local' as const)
+}
+
+function useRows<T extends Entity>(name: CollectionName): T[] {
+  const mode = useBackendMode()
+
+  const live = useLiveQuery(
+    // Skipped entirely on the server backend rather than querying a database
+    // whose contents are no longer what the screen is showing.
+    () => (mode === 'local' ? (localRepo[name].all() as unknown as Promise<T[]>) : Promise.resolve(undefined)),
+    [mode, name],
+  )
+
+  const cached = useSyncExternalStore(
+    (fn) => subscribe(name, fn),
+    () => snapshot<T>(name),
+    () => EMPTY as readonly T[],
+  )
+
+  useEffect(() => {
+    if (mode === 'server') void ensureLoaded(name)
+  }, [mode, name])
+
+  // Memoised against the cache's own array so the identity only changes when
+  // the rows do — several screens use these lists as `useMemo` dependencies.
+  const visible = useMemo(() => cached.filter(alive), [cached])
+
+  return mode === 'server' ? visible : (live ?? [])
+}
 
 const FALLBACK_SETTINGS: Settings = { ...DEFAULT_SETTINGS, updatedAt: now() }
 
 export function useSettings(): Settings {
-  return useLiveQuery(() => repo.settings.get(), [], FALLBACK_SETTINGS) ?? FALLBACK_SETTINGS
+  const mode = useBackendMode()
+
+  const live = useLiveQuery(
+    () => (mode === 'local' ? localRepo.settings.get() : Promise.resolve(undefined)),
+    [mode],
+  )
+
+  const cached = useSyncExternalStore(subscribeSettings, settingsSnapshot, () => null)
+
+  useEffect(() => {
+    if (mode === 'server' && !settingsSnapshot()) void httpRepo.settings.get()
+  }, [mode])
+
+  if (mode === 'server') return cached ?? FALLBACK_SETTINGS
+  return live ?? FALLBACK_SETTINGS
 }
 
 export function useTasks() {
-  return useLiveQuery(() => repo.tasks.all(), [], []) ?? []
+  return useRows<import('@/lib/types').Task>('tasks')
 }
 
 export function useTaskCategories() {
-  return useLiveQuery(() => repo.taskCategories.all(), [], []) ?? []
+  return useRows<import('@/lib/types').TaskCategory>('taskCategories')
 }
 
 export function useTaskCompletions() {
-  return useLiveQuery(() => repo.taskCompletions.all(), [], []) ?? []
+  return useRows<import('@/lib/types').TaskCompletion>('taskCompletions')
 }
 
 export function useTaskComments(taskId?: string) {
-  return (
-    useLiveQuery(
-      async () => {
-        const all = await repo.taskComments.all()
-        return all
-          .filter((c) => !taskId || c.taskId === taskId)
-          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      },
-      [taskId],
-      [],
-    ) ?? []
+  const all = useRows<import('@/lib/types').TaskComment>('taskComments')
+  return useMemo(
+    () =>
+      all
+        .filter((c) => !taskId || c.taskId === taskId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    [all, taskId],
   )
 }
 
 export function useTaskAttachments(taskId?: string) {
-  return (
-    useLiveQuery(
-      async () => {
-        const all = await repo.taskAttachments.all()
-        return all.filter((a) => !taskId || a.taskId === taskId)
-      },
-      [taskId],
-      [],
-    ) ?? []
-  )
+  const all = useRows<import('@/lib/types').TaskAttachment>('taskAttachments')
+  return useMemo(() => all.filter((a) => !taskId || a.taskId === taskId), [all, taskId])
 }
 
 export function useTaskActivity(taskId?: string) {
-  return (
-    useLiveQuery(
-      async () => {
-        const all = await repo.taskActivity.all()
-        return all
-          .filter((a) => !taskId || a.taskId === taskId)
-          .sort((a, b) => b.at.localeCompare(a.at))
-      },
-      [taskId],
-      [],
-    ) ?? []
+  const all = useRows<import('@/lib/types').TaskActivity>('taskActivity')
+  return useMemo(
+    () =>
+      all
+        .filter((a) => !taskId || a.taskId === taskId)
+        .sort((a, b) => b.at.localeCompare(a.at)),
+    [all, taskId],
   )
 }
 
 export function useTrackers() {
-  return useLiveQuery(() => repo.trackers.all(), [], []) ?? []
+  return useRows<import('@/lib/types').Tracker>('trackers')
 }
 
 export function useTrackerEntries(trackerId?: string) {
-  return (
-    useLiveQuery(
-      async () => {
-        const all = await repo.trackerEntries.all()
-        return trackerId ? all.filter((e) => e.trackerId === trackerId) : all
-      },
-      [trackerId],
-      [],
-    ) ?? []
+  const all = useRows<import('@/lib/types').TrackerEntry>('trackerEntries')
+  return useMemo(
+    () => (trackerId ? all.filter((e) => e.trackerId === trackerId) : all),
+    [all, trackerId],
   )
 }
 
 export function useFocusSessions() {
-  return useLiveQuery(() => repo.focusSessions.all(), [], []) ?? []
+  return useRows<import('@/lib/types').FocusSession>('focusSessions')
 }
 
 export function useDistractions() {
-  return useLiveQuery(() => repo.distractions.all(), [], []) ?? []
+  return useRows<import('@/lib/types').Distraction>('distractions')
 }
 
 export function useGoals() {
-  return useLiveQuery(() => repo.goals.all(), [], []) ?? []
+  return useRows<import('@/lib/types').Goal>('goals')
 }
 
 export function useRoutineTemplates() {
-  return useLiveQuery(() => repo.routineTemplates.all(), [], []) ?? []
+  return useRows<import('@/lib/types').RoutineTemplate>('routineTemplates')
 }
 
 export function useRevisionItems() {
-  return useLiveQuery(() => repo.revisionItems.all(), [], []) ?? []
+  return useRows<import('@/lib/types').RevisionItem>('revisionItems')
 }
 
 export function useResources() {
-  return useLiveQuery(() => repo.resources.all(), [], []) ?? []
+  return useRows<import('@/lib/types').Resource>('resources')
 }
 
 export function useNotes() {
-  return useLiveQuery(() => repo.notes.all(), [], []) ?? []
+  return useRows<import('@/lib/types').Note>('notes')
 }
 
 export function useDayMarks() {
-  return useLiveQuery(() => repo.dayMarks.all(), [], []) ?? []
+  return useRows<import('@/lib/types').DayMark>('dayMarks')
 }
 
 export function useNotices() {
-  return useLiveQuery(() => repo.notices.all(), [], []) ?? []
+  return useRows<import('@/lib/types').Notice>('notices')
 }
 
 export function useXpEvents() {
-  return useLiveQuery(() => repo.xpEvents.all(), [], []) ?? []
+  return useRows<import('@/lib/types').XpEvent>('xpEvents')
 }
 
 export function useBadges() {
-  return useLiveQuery(() => repo.badges.all(), [], []) ?? []
+  return useRows<import('@/lib/types').BadgeAward>('badges')
 }
+
+// Re-exported so screens can keep importing writes from one place.
+export { repo }

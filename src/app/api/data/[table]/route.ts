@@ -1,0 +1,109 @@
+import { and, inArray } from 'drizzle-orm'
+import { currentUserId, failed, unauthorised } from '@/server/session'
+import {
+  DATA_TABLES,
+  coerceRow,
+  db,
+  isDataTable,
+  ownedBy,
+  serialiseRow,
+} from '@/server/tables'
+
+type Params = { params: Promise<{ table: string }> }
+
+/** Every row of one table belonging to the signed-in user, soft-deleted included. */
+export async function GET(_request: Request, { params }: Params) {
+  const { table } = await params
+  if (!isDataTable(table)) return Response.json({ error: 'Unknown table' }, { status: 404 })
+
+  const userId = await currentUserId()
+  if (!userId) return unauthorised()
+
+  try {
+    const rows = await db.select().from(DATA_TABLES[table]).where(ownedBy(table, userId))
+    return Response.json(rows.map((r) => serialiseRow(r as Record<string, unknown>)))
+  } catch (error) {
+    return failed(error)
+  }
+}
+
+/**
+ * Insert rows.
+ *
+ * `mode: "seed"` skips ids that already exist instead of failing, which is what
+ * category seeding and the one-time import both need — a repeat run must be a
+ * no-op, not a constraint violation.
+ */
+export async function POST(request: Request, { params }: Params) {
+  const { table } = await params
+  if (!isDataTable(table)) return Response.json({ error: 'Unknown table' }, { status: 404 })
+
+  const userId = await currentUserId()
+  if (!userId) return unauthorised()
+
+  try {
+    const body = (await request.json()) as { rows?: unknown[]; mode?: string }
+    const incoming = Array.isArray(body.rows) ? body.rows : []
+    if (incoming.length === 0) return Response.json({ inserted: 0 })
+
+    const t = DATA_TABLES[table]
+    let rows = incoming.map((r) => coerceRow(table, r as Record<string, unknown>, userId))
+
+    if (body.mode === 'seed') {
+      const ids = rows.map((r) => r.id as string).filter(Boolean)
+      const present = new Set(
+        (
+          await db
+            .select({ id: t.id })
+            .from(t)
+            .where(and(ownedBy(table, userId), inArray(t.id, ids)))
+        ).map((r: { id: string }) => r.id),
+      )
+      rows = rows.filter((r) => !present.has(r.id as string))
+      if (rows.length === 0) return Response.json({ inserted: 0 })
+      await db.insert(t).values(rows as never).onConflictDoNothing()
+      return Response.json({ inserted: rows.length })
+    }
+
+    /*
+     * Row by row rather than one batch, because the update half of an upsert
+     * has to carry that row's own values — a single statement can only name one
+     * SET clause, which would overwrite every conflicting row with the first
+     * row's data.
+     *
+     * Wrapped in a transaction, with a savepoint per row. `ON CONFLICT (id)`
+     * only covers the primary key, so a row that collides on a *secondary*
+     * unique index — one completion per task per day, one mark per date —
+     * still throws. Without the savepoint that failure aborted the whole
+     * transaction and left the rows before it committed, so an import of 154
+     * completions landed 15 and reported failure. Now the offending row is
+     * skipped and counted, and a genuine error still rolls everything back.
+     */
+    let inserted = 0
+    let skipped = 0
+
+    await db.transaction(async (tx) => {
+      for (const row of rows) {
+        try {
+          await tx.transaction(async (savepoint) => {
+            await savepoint
+              .insert(t)
+              .values(row as never)
+              .onConflictDoUpdate({ target: t.id, set: row as never })
+          })
+          inserted += 1
+        } catch (error) {
+          // 23505 is a unique violation: the row already exists under a
+          // different id, so the stored one wins and this one is dropped.
+          const code = (error as { cause?: { code?: string } })?.cause?.code
+          if (code !== '23505') throw error
+          skipped += 1
+        }
+      }
+    })
+
+    return Response.json({ inserted, skipped })
+  } catch (error) {
+    return failed(error)
+  }
+}
