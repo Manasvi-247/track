@@ -147,7 +147,19 @@ describe('filtering', () => {
     expect(filterNotices(withNote, { search: 'viva' })).toHaveLength(1)
   })
 
-  it('counts only outstanding deadlines per programme', () => {
-    expect(countByCategory(all)).toEqual({ BITS: 1, SST: 1 })
+  it('counts only outstanding deadlines per category', () => {
+    // Every category is present with a zero rather than absent, so a chip
+    // never has to render `undefined`.
+    expect(countByCategory(all)).toEqual({ BITS: 1, SST: 1, Other: 0 })
+  })
+
+  it('counts the catch-all category alongside the programmes', () => {
+    const withOther = [
+      ...all,
+      notice({ title: 'Visa appointment', category: 'Other' }),
+      notice({ title: 'Passport renewal', category: 'Other', done: true }),
+    ]
+    // The done one is excluded, exactly as for BITS and SST.
+    expect(countByCategory(withOther)).toEqual({ BITS: 1, SST: 1, Other: 1 })
   })
 })

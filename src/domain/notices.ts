@@ -1,5 +1,5 @@
 import { daysBetween } from '@/lib/date'
-import type { Category, ISODate, Notice, NoticeKind } from '@/lib/types'
+import { CATEGORIES, type Category, type ISODate, type Notice, type NoticeKind } from '@/lib/types'
 
 /**
  * Deadlines are grouped by how much trouble they are, not by date.
@@ -176,13 +176,16 @@ export function groupNotices(notices: Notice[], onDate: ISODate): NoticeGroup[] 
   })
 }
 
-/** Counts per category, for the filter chips. */
+/**
+ * Counts per category, for the filter chips.
+ *
+ * The zero map is built from CATEGORIES rather than written out, so adding a
+ * category cannot leave a key undefined and turn its chip into "NaN".
+ */
 export function countByCategory(notices: Notice[]): Record<Category, number> {
-  return notices.reduce(
-    (acc, n) => {
-      if (!n.deletedAt && !n.done) acc[n.category] += 1
-      return acc
-    },
-    { BITS: 0, SST: 0 } as Record<Category, number>,
-  )
+  const zero = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>
+  return notices.reduce((acc, n) => {
+    if (!n.deletedAt && !n.done) acc[n.category] += 1
+    return acc
+  }, zero)
 }

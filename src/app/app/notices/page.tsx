@@ -59,15 +59,21 @@ export default function NoticesPage() {
   )
 
   const total = groups.reduce((n, g) => n + g.items.length, 0)
-  const outstanding = counts.BITS + counts.SST
+  // Summed over CATEGORIES rather than named individually — naming them meant
+  // a new category was silently left out of the headline count.
+  const outstanding = CATEGORIES.reduce((n, c) => n + counts[c], 0)
 
   return (
     <Page
       title="Notice board"
       subtitle={
         outstanding > 0
-          ? `${outstanding} open deadline${outstanding === 1 ? '' : 's'} — ${counts.BITS} BITS, ${counts.SST} SST`
-          : 'Tests, assignments and forms for BITS and SST'
+          ? `${outstanding} open deadline${outstanding === 1 ? '' : 's'} — ${CATEGORIES.filter(
+              (c) => counts[c] > 0,
+            )
+              .map((c) => `${counts[c]} ${c}`)
+              .join(', ')}`
+          : 'Tests, assignments and forms for BITS, SST and anything else'
       }
     >
       <NotifyPrompt settings={settings} hasTimedDeadlines={hasTimedDeadlines} />

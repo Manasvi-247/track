@@ -373,8 +373,14 @@ export const DAY_MARK_LABELS: Record<DayMarkKind, string> = {
 
 /* ---------------------------------------------------------- notice board */
 
-/** Everything on the notice board belongs to one of the two programmes. */
-export const CATEGORIES = ['BITS', 'SST'] as const
+/**
+ * Which stream a deadline belongs to.
+ *
+ * "Other" catches everything that is neither programme — a visa appointment,
+ * a scholarship form — so those still get a countdown instead of living in
+ * someone's head.
+ */
+export const CATEGORIES = ['BITS', 'SST', 'Other'] as const
 export type Category = (typeof CATEGORIES)[number]
 
 export const NOTICE_KINDS = ['test', 'assignment', 'form', 'exam', 'other'] as const

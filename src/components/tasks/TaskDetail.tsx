@@ -14,6 +14,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { PriorityIcon, PRIORITY_LABEL } from '@/components/PriorityIcon'
 import { Avatar } from '@/components/Avatar'
 import { useTaskActivity, useTaskAttachments, useTaskComments } from '@/hooks/useData'
+import { prettyDate } from '@/lib/date'
 import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
 import { downloadAttachment, formatBytes } from '@/lib/attachments'
@@ -86,10 +87,25 @@ export function TaskDetail({
   if (!task) return null
   const ordered = sortCategories(categories.filter((c) => !c.archived))
 
-  async function patch<K extends keyof Task>(key: K, value: Task[K], kind: Parameters<typeof logActivity>[1], labels?: { from?: string; to?: string }) {
+  /**
+   * Writes one field, logs it, and says so.
+   *
+   * The confirmation is not decoration. These edits can move a task out of the
+   * list you are looking at — rescheduling to tomorrow empties it from the
+   * "Today" view — and with no acknowledgement the row simply vanishes, which
+   * reads as the task having been deleted rather than moved.
+   */
+  async function patch<K extends keyof Task>(
+    key: K,
+    value: Task[K],
+    kind: Parameters<typeof logActivity>[1],
+    labels?: { from?: string; to?: string },
+    message?: string,
+  ) {
     if (!task) return
     await repo.tasks.update(task.id, { [key]: value } as Partial<Task>)
     await logActivity(task.id, kind, labels)
+    if (message) toast.success(message)
   }
 
   async function saveTitle() {
@@ -306,7 +322,13 @@ export function TaskDetail({
               size="small"
               value={task.status}
               onChange={(v) =>
-                patch('status', v, 'status', { from: STATUS_LABEL[task.status], to: STATUS_LABEL[v] })
+                patch(
+                  'status',
+                  v,
+                  'status',
+                  { from: STATUS_LABEL[task.status], to: STATUS_LABEL[v] },
+                  `Status → ${STATUS_LABEL[v]}`,
+                )
               }
               className="!w-full"
               options={TASK_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
@@ -318,10 +340,13 @@ export function TaskDetail({
               size="small"
               value={task.priority}
               onChange={(v: Priority) =>
-                patch('priority', v, 'priority', {
-                  from: PRIORITY_LABEL[task.priority],
-                  to: PRIORITY_LABEL[v],
-                })
+                patch(
+                  'priority',
+                  v,
+                  'priority',
+                  { from: PRIORITY_LABEL[task.priority], to: PRIORITY_LABEL[v] },
+                  `Priority → ${PRIORITY_LABEL[v]}`,
+                )
               }
               className="!w-full"
               options={PRIORITIES.map((p) => ({
@@ -343,7 +368,7 @@ export function TaskDetail({
               onChange={(v) => {
                 const from = ordered.find((c) => c.id === task.categoryId)?.name
                 const to = ordered.find((c) => c.id === v)?.name
-                patch('categoryId', v, 'category', { from, to })
+                patch('categoryId', v, 'category', { from, to }, to ? `Moved to ${to}` : undefined)
               }}
               className="!w-full"
               options={ordered.map((c) => ({
@@ -360,10 +385,15 @@ export function TaskDetail({
               value={task.scheduledDate ? dayjs(task.scheduledDate) : null}
               onChange={(d) => {
                 const to = d ? d.format('YYYY-MM-DD') : null
-                patch('scheduledDate', to, 'scheduled', {
-                  from: task.scheduledDate ?? undefined,
-                  to: to ?? 'unscheduled',
-                })
+                patch(
+                  'scheduledDate',
+                  to,
+                  'scheduled',
+                  { from: task.scheduledDate ?? undefined, to: to ?? 'unscheduled' },
+                  // Names the destination, because that is where the task went
+                  // when it disappeared from the current range.
+                  to ? `Moved to ${prettyDate(to)}` : 'Unscheduled',
+                )
               }}
             />
           </Field>
