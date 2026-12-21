@@ -75,6 +75,30 @@ export const verificationTokens = pgTable(
   (t) => [primaryKey({ columns: [t.identifier, t.token] })],
 )
 
+/**
+ * A username and password that open an account.
+ *
+ * Kept beside the Auth.js tables rather than as columns on `user`, which the
+ * adapter owns. One login per account and one account per username — the same
+ * pair is meant to be shared by everyone who uses the account, so there is no
+ * notion of a second login pointing at the same user.
+ *
+ * Usernames are stored already lower-cased, so the unique constraint is also a
+ * case-insensitive one.
+ */
+export const passwordLogins = pgTable('password_login', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  username: text('username').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  /** Consecutive wrong passwords; reset on a successful sign-in. */
+  failedAttempts: integer('failed_attempts').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 /* -------------------------------------------------------- shared columns */
 
 /**
