@@ -9,7 +9,7 @@ import { useToast } from '@/hooks/useToast'
 import { isNumericKind } from '@/domain/trackers'
 import { COLUMN_KINDS, type ColumnKind, type Tracker, type TrackerColumn } from '@/lib/types'
 
-const KIND_LABEL: Record<ColumnKind, string> = {
+export const KIND_LABEL: Record<ColumnKind, string> = {
   text: 'Text',
   number: 'Number',
   checkbox: 'Checkbox',
