@@ -15,14 +15,17 @@ export function proxy(request: NextRequest) {
   if (!PROTECTED.test(request.nextUrl.pathname)) return NextResponse.next()
 
   /*
-   * With no OAuth client configured there is nothing to sign in with, so
-   * guarding the app would only lock its owner out of it. Protection switches
-   * itself on the moment credentials exist.
+   * Fail open until sign-in can actually succeed, since guarding the app with
+   * nothing to sign in with would only lock its owner out.
+   *
+   * Password sign-in needs nothing but the database, so a configured database
+   * is enough to arm the gate. Google alone counts only with both halves of the
+   * client: checking just the id once armed the gate while the secret was still
+   * blank, behind a button that could never work.
    */
-  // Fail open until sign-in can actually succeed. Checking only the client id
-  // armed the gate while the secret was still blank, which locked the app
-  // behind a sign-in button that could never work.
-  if (!process.env.AUTH_GOOGLE_ID || !process.env.AUTH_GOOGLE_SECRET) {
+  const passwordSignIn = Boolean(process.env.DATABASE_URL)
+  const googleSignIn = Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET)
+  if (!passwordSignIn && !googleSignIn) {
     return NextResponse.next()
   }
 

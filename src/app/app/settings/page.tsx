@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useActionState, useEffect, useRef, useState } from 'react'
 import {
   Button,
   Input,
@@ -46,6 +46,13 @@ import { requestPersistence } from '@/lib/db'
 import { seedSampleData, wipeEverything } from '@/lib/seed'
 import { Beaker } from 'lucide-react'
 import type { ThemeMode } from '@/lib/types'
+import {
+  getPasswordLogin,
+  removePasswordLogin,
+  savePasswordLogin,
+  type FormState,
+  type PasswordLoginInfo,
+} from '@/server/passwordAuth'
 
 export default function SettingsPage() {
   const settings = useSettings()
@@ -57,6 +64,7 @@ export default function SettingsPage() {
     <Page title="Settings" subtitle="Everything is stored on this device">
       <div className="grid gap-4 lg:grid-cols-2">
         <ProfileCardSection name={settings.displayName} onChange={(v) => patch({ displayName: v })} />
+        <PasswordLoginSection />
         <RhythmSection settings={settings} patch={patch} />
         <NotificationsSection settings={settings} patch={patch} />
         <RevisionSection settings={settings} patch={patch} />
@@ -142,6 +150,125 @@ function ProfileCardSection({
           ]}
         />
       </Row>
+    </Section>
+  )
+}
+
+/**
+ * A username and password that open this same account.
+ *
+ * The way to share one account — and its data — with someone who signs in
+ * without your Google account. Only shown when signed in: signed out there is
+ * no account to attach a password to.
+ */
+function PasswordLoginSection() {
+  const toast = useToast()
+  const [info, setInfo] = useState<PasswordLoginInfo | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const [state, save, saving] = useActionState<FormState, FormData>(savePasswordLogin, {})
+
+  useEffect(() => {
+    void getPasswordLogin().then(setInfo)
+  }, [state])
+
+  // Close the form once a save lands. Keyed on `state` alone — a fresh object
+  // per submit — so a re-render can never toast the same save twice.
+  useEffect(() => {
+    if (state.ok) {
+      setEditing(false)
+      toast.success('Password sign-in saved. Other devices were signed out.')
+    }
+  }, [state])
+
+  if (!info?.signedIn) return null
+
+  const remove = async () => {
+    setRemoving(true)
+    try {
+      const result = await removePasswordLogin()
+      if (result.error) toast.error(result.error)
+      else {
+        toast.success('Password sign-in removed')
+        setInfo(await getPasswordLogin())
+      }
+    } finally {
+      setRemoving(false)
+    }
+  }
+
+  const status = (field: FormState['field']) =>
+    state.error && state.field === field ? ('error' as const) : undefined
+
+  return (
+    <Section title="Password sign-in" tone="green">
+      <Row
+        label={info.username ? `Username: ${info.username}` : 'Not set up'}
+        hint="Anyone with this username and password signs in to this account and sees the same data."
+      >
+        <div className="flex gap-2">
+          {info.username && !editing && (
+            <Popconfirm
+              title="Remove password sign-in?"
+              description="Anyone using it will be signed out."
+              okText="Remove"
+              okButtonProps={{ danger: true }}
+              onConfirm={remove}
+            >
+              <Button shape="round" loading={removing}>
+                Remove
+              </Button>
+            </Popconfirm>
+          )}
+          {!editing && (
+            <Button shape="round" type="primary" onClick={() => setEditing(true)}>
+              {info.username ? 'Change' : 'Set up'}
+            </Button>
+          )}
+        </div>
+      </Row>
+
+      {editing && (
+        <form action={save} className="space-y-2.5">
+          <Input
+            name="username"
+            defaultValue={info.username ?? ''}
+            placeholder="Username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            status={status('username')}
+          />
+          <Input.Password
+            name="password"
+            placeholder={info.username ? 'New password' : 'Password'}
+            autoComplete="new-password"
+            required
+            status={status('password')}
+          />
+          <Input.Password
+            name="confirm"
+            placeholder="Confirm password"
+            autoComplete="new-password"
+            required
+            status={status('confirm')}
+          />
+          {state.error && <p className="text-[12px] text-danger-soft-fg">{state.error}</p>}
+          <p className="text-[11.5px] leading-snug text-muted">
+            Saving signs out every other device, so a changed password locks out the old one at
+            once.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button shape="round" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+            <Button shape="round" type="primary" htmlType="submit" loading={saving}>
+              Save
+            </Button>
+          </div>
+        </form>
+      )}
     </Section>
   )
 }

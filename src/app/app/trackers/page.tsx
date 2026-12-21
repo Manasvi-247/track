@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Input, Modal, Popconfirm, Segmented, Tooltip } from 'antd'
-import { Columns3, Plus, Table2, Trash2 } from 'lucide-react'
+import { Columns3, FileUp, Plus, Table2, Trash2 } from 'lucide-react'
+import { CsvImportModal } from '@/components/trackers/CsvImportModal'
+import { parseCsv } from '@/domain/csvImport'
 import { Page } from '@/components/AppShell'
 import { TrackerGrid } from '@/components/trackers/TrackerGrid'
 import { TrackerCharts } from '@/components/trackers/TrackerCharts'
@@ -48,6 +50,18 @@ export default function TrackersPage() {
     [allEntries, activeId],
   )
 
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [csv, setCsv] = useState<{ name: string; table: string[][] } | null>(null)
+
+  async function openCsv(file: File) {
+    const table = parseCsv(await file.text())
+    if (table.length < 2) {
+      toast.error('That file has no rows under its header.')
+      return
+    }
+    setCsv({ name: file.name, table })
+  }
+
   async function sendToRevision(entry: TrackerEntry) {
     if (!active) return
     // The first text column is the row's name as far as a human is concerned.
@@ -76,13 +90,34 @@ export default function TrackersPage() {
       actions={
         <div className="flex items-center gap-2">
           {active && (
-            <Button
-              icon={<Columns3 size={14} />}
-              shape="round"
-              onClick={() => setEditingColumns(true)}
-            >
-              Columns
-            </Button>
+            <>
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".csv,text/csv,.tsv,text/tab-separated-values"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  // Cleared so choosing the same file again still fires.
+                  e.target.value = ''
+                  if (file) void openCsv(file)
+                }}
+              />
+              <Button
+                icon={<FileUp size={14} />}
+                shape="round"
+                onClick={() => fileInput.current?.click()}
+              >
+                Import CSV
+              </Button>
+              <Button
+                icon={<Columns3 size={14} />}
+                shape="round"
+                onClick={() => setEditingColumns(true)}
+              >
+                Columns
+              </Button>
+            </>
           )}
           <Button type="primary" icon={<Plus size={14} />} shape="round" onClick={() => setCreating(true)}>
             New tracker
@@ -139,6 +174,13 @@ export default function TrackersPage() {
                 rowCount={entries.length}
                 open={editingColumns}
                 onClose={() => setEditingColumns(false)}
+              />
+              <CsvImportModal
+                tracker={active}
+                entries={entries}
+                file={csv}
+                fallbackDate={today(settings.dayStartHour)}
+                onClose={() => setCsv(null)}
               />
             </>
           )}
