@@ -97,6 +97,7 @@ export async function importEverything(
       db.notes,
       db.dayMarks,
       db.notices,
+      db.worlds,
       db.xpEvents,
       db.badges,
       db.settings,

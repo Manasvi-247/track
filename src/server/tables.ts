@@ -26,6 +26,7 @@ export const DATA_TABLES = {
   notes: schema.notes,
   dayMarks: schema.dayMarks,
   notices: schema.notices,
+  worlds: schema.worlds,
   xpEvents: schema.xpEvents,
   badges: schema.badges,
 } as const

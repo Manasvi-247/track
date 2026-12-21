@@ -35,6 +35,7 @@ const COLLECTIONS = [
   'notes',
   'dayMarks',
   'notices',
+  'worlds',
   'xpEvents',
   'badges',
 ] as const

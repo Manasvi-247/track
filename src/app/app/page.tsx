@@ -36,6 +36,7 @@ import {
   useTaskCompletions,
   useTasks,
   useTrackerEntries,
+  useWorlds,
   useXpEvents,
 } from '@/hooks/useData'
 import { useTimer } from '@/store/timer'
@@ -51,6 +52,7 @@ import { DAY_MARK_LABELS, type Priority, type TaskCategory } from '@/lib/types'
 import { NoticeStrip } from '@/components/NoticeStrip'
 import { DeadlinesCard } from '@/components/dashboard/DeadlinesCard'
 import { WeekCard } from '@/components/dashboard/WeekCard'
+import { WorldCards } from '@/components/dashboard/WorldCard'
 
 /**
  * Home.
@@ -70,6 +72,7 @@ export default function DashboardPage() {
   const dayMarks = useDayMarks()
   const xpEvents = useXpEvents()
   const trackerEntries = useTrackerEntries()
+  const worlds = useWorlds()
   const badges = useBadges()
   const distractions = useDistractions()
   const categories = useTaskCategories()
@@ -139,6 +142,8 @@ export default function DashboardPage() {
       )}
 
       <NoticeStrip notices={notices} today={date} />
+
+      <WorldCards worlds={worlds} entries={trackerEntries} date={date} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <ProfileCard

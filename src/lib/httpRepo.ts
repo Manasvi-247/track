@@ -216,6 +216,7 @@ export const httpRepo = {
   notes: crud('notes'),
   dayMarks: crud('dayMarks'),
   notices: crud('notices'),
+  worlds: crud('worlds'),
   xpEvents: crud('xpEvents'),
   badges: crud('badges'),
   settings,

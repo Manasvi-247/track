@@ -25,6 +25,16 @@ const tracker: Tracker = {
   ],
 }
 
+describe('parseDate leniency', () => {
+  it('reads month-name dates but not labels that merely contain a number', () => {
+    expect(parseDate('Dec 21, 2026')).toBe('2026-12-21')
+    expect(parseDate('21 December 2026')).toBe('2026-12-21')
+    expect(parseDate('Day 1')).toBeNull()
+    expect(parseDate('Week 3')).toBeNull()
+    expect(parseDate('Dec 21')).toBeNull()
+  })
+})
+
 describe('parseCsv', () => {
   it('handles quotes, escaped quotes, embedded commas and newlines', () => {
     const text = '\uFEFFname,note\r\n"Two Sum","uses a ""map"", fast"\r\n"Multi\nline",x\r\n,,\r\n'

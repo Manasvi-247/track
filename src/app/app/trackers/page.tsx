@@ -41,7 +41,11 @@ export default function TrackersPage() {
   // Follow the list rather than pinning to a tracker that may have been deleted.
   useEffect(() => {
     if (trackers.length === 0) setActiveId(null)
-    else if (!activeId || !trackers.some((t) => t.id === activeId)) setActiveId(trackers[0].id)
+    else if (!activeId || !trackers.some((t) => t.id === activeId)) {
+      // A world links here with ?t=<tracker id> to open its problem list.
+      const wanted = new URLSearchParams(window.location.search).get('t')
+      setActiveId(trackers.some((t) => t.id === wanted) ? wanted : trackers[0].id)
+    }
   }, [trackers, activeId])
 
   const active = trackers.find((t) => t.id === activeId) ?? null

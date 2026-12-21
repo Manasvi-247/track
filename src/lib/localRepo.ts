@@ -140,6 +140,7 @@ export const localRepo = {
   notes: crud((d) => d.notes),
   dayMarks: crud((d) => d.dayMarks),
   notices: crud((d) => d.notices),
+  worlds: crud((d) => d.worlds),
   xpEvents: crud((d) => d.xpEvents),
   badges: crud((d) => d.badges),
   settings: settingsRepo,

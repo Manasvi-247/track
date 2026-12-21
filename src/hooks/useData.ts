@@ -163,6 +163,10 @@ export function useNotices() {
   return useRows<import('@/lib/types').Notice>('notices')
 }
 
+export function useWorlds() {
+  return useRows<import('@/lib/types').World>('worlds')
+}
+
 export function useXpEvents() {
   return useRows<import('@/lib/types').XpEvent>('xpEvents')
 }

@@ -7,6 +7,7 @@ import {
   BookOpen,
   CalendarDays,
   ClipboardList,
+  Globe,
   LayoutDashboard,
   ListChecks,
   RotateCcw,
@@ -18,6 +19,9 @@ import type { LucideIcon } from 'lucide-react'
 import { AccountMenu, type SessionUser } from './AccountMenu'
 import { ThemeToggle } from './ThemeToggle'
 import { TimerWidget } from './TimerWidget'
+import { ClientOnly } from './ClientOnly'
+import { useWorlds } from '@/hooks/useData'
+import { TONE_VAR } from '@/domain/categories'
 
 interface NavEntry {
   href: string
@@ -27,8 +31,11 @@ interface NavEntry {
   primary?: boolean
 }
 
+const WORLDS_HREF = '/app/worlds'
+
 const NAV: NavEntry[] = [
   { href: '/app', label: 'Dashboard', icon: LayoutDashboard, primary: true },
+  { href: WORLDS_HREF, label: 'Worlds', icon: Globe, primary: true },
   { href: '/app/tasks', label: 'Tasks', icon: ListChecks, primary: true },
   { href: '/app/notices', label: 'Notice board', icon: ClipboardList, primary: true },
   { href: '/app/calendar', label: 'Calendar', icon: CalendarDays },
@@ -65,6 +72,58 @@ function useIsActive() {
   return (href: string) => (href === '/app' ? pathname === '/app' : pathname.startsWith(href))
 }
 
+function WorldsLink({ active }: { active: boolean }) {
+  return (
+    <Link href={WORLDS_HREF} className={linkClass(active)}>
+      <Globe size={15} strokeWidth={2} />
+      Worlds
+    </Link>
+  )
+}
+
+/**
+ * The Worlds entry plus one indented link per world.
+ *
+ * Its own component because it reads data: hooks here mount after
+ * `DataBootstrap` has picked the store, and they re-render when it flips. The
+ * parent is highlighted only when no child is, so a world's page never lights
+ * up two rows at once.
+ */
+function WorldsNav() {
+  const pathname = usePathname()
+  const worlds = useWorlds()
+  const listed = worlds
+    .filter((w) => !w.archived)
+    .sort((a, b) => a.start.localeCompare(b.start))
+  const onChild = listed.some((w) => pathname.startsWith(`${WORLDS_HREF}/${w.id}`))
+  const parentActive = !onChild && pathname.startsWith(WORLDS_HREF)
+
+  return (
+    <>
+      <WorldsLink active={parentActive} />
+      {listed.map((w) => {
+        const href = `${WORLDS_HREF}/${w.id}`
+        const active = pathname.startsWith(href)
+        return (
+          <Link
+            key={w.id}
+            href={href}
+            title={w.name}
+            className={`ml-[18px] flex items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-[12.5px] transition-colors ${
+              active
+                ? 'bg-primary-soft text-primary-soft-fg font-semibold'
+                : 'text-muted hover:bg-surface-2 hover:text-foreground'
+            }`}
+          >
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: TONE_VAR[w.tone] }} />
+            <span className="truncate">{w.name}</span>
+          </Link>
+        )
+      })}
+    </>
+  )
+}
+
 export function AppShell({
   children,
   user = null,
@@ -87,12 +146,20 @@ export function AppShell({
         </div>
 
         <nav className="flex flex-col gap-0.5">
-          {NAV.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} className={linkClass(isActive(href))}>
-              <Icon size={15} strokeWidth={2} />
-              {label}
-            </Link>
-          ))}
+          {NAV.map(({ href, label, icon: Icon }) =>
+            href === WORLDS_HREF ? (
+              // The world list reads local data, so it waits for the client;
+              // until then the plain link stands in.
+              <ClientOnly key={href} fallback={<WorldsLink active={isActive(href)} />}>
+                <WorldsNav />
+              </ClientOnly>
+            ) : (
+              <Link key={href} href={href} className={linkClass(isActive(href))}>
+                <Icon size={15} strokeWidth={2} />
+                {label}
+              </Link>
+            ),
+          )}
         </nav>
 
         <div className="flex-1" />

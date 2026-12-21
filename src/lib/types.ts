@@ -407,6 +407,48 @@ export interface Notice extends Entity {
   completedAt?: ISODateTime | null
 }
 
+/* ---------------------------------------------------------------- worlds */
+
+export const DAY_LOADS = ['light', 'heavy', 'revision'] as const
+export type DayLoad = (typeof DAY_LOADS)[number]
+
+/** One day of a world's plan. Its problems are tracker rows dated to it. */
+export interface WorldDay {
+  id: ID
+  date: ISODate
+  load: DayLoad
+  topic: string
+  /** What to read or watch before practising. */
+  learn?: string
+  /** Which classes this day follows up on. */
+  classTopics?: string
+  /** Practice that is an instruction ("redo every unsolved problem…") rather than a list of problems. */
+  practiceNote?: string
+  notes?: string
+}
+
+/**
+ * A world: one study plan, in one place.
+ *
+ * It owns no data of its own beyond the plan's days. Its problems are rows of
+ * an ordinary tracker and its target is an ordinary goal, so they also appear
+ * — and stay editable — under Trackers and Goals; the world is the view that
+ * ties them to a calendar.
+ */
+export interface World extends Entity {
+  name: string
+  tone: AccentTone
+  start: ISODate
+  end: ISODate
+  trackerId: ID
+  /** The tracker columns the world reads: the problem's name, and whether it is solved. */
+  problemColumnId: ID
+  solvedColumnId: ID
+  goalId?: ID | null
+  days: WorldDay[]
+  archived: boolean
+}
+
 /* ---------------------------------------------------------- gamification */
 
 export type XpReason =
