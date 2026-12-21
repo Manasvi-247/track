@@ -1,7 +1,15 @@
 'use client'
 
-import { Check } from 'lucide-react'
-import { roadmapWeeks, type DayProgress } from '@/domain/worlds'
+import { useState } from 'react'
+import { Button, Segmented, Space } from 'antd'
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import {
+  initialMonth,
+  monthWeeks,
+  planMonths,
+  roadmapWeeks,
+  type DayProgress,
+} from '@/domain/worlds'
 import { fromISODate } from '@/lib/date'
 import { DAY_LOADS, type ISODate, type World } from '@/lib/types'
 import { LOAD_LABEL } from './NewWorldModal'
@@ -26,11 +34,74 @@ export function WorldRoadmap({
   todayDate: ISODate
   onOpenDay: (d: ISODate) => void
 }) {
-  const weeks = roadmapWeeks(world)
+  const months = planMonths(world)
+  const [range, setRange] = useState<'month' | 'all'>('month')
+  const [month, setMonth] = useState(() => initialMonth(world, todayDate))
+  // A month can drop out of the plan after its days are edited away.
+  const shown = months.includes(month) ? month : (months[0] ?? month)
+  const at = months.indexOf(shown)
   const byDate = new Map(days.map((d) => [d.day.date, d]))
+  // A plan starting on the 26th shouldn't open on three weeks of empty boxes.
+  const weeks =
+    range === 'all'
+      ? roadmapWeeks(world)
+      : monthWeeks(shown).filter((w) => w.some((d) => d && byDate.has(d)))
+  const monthName = (m: string) =>
+    fromISODate(`${m}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  const inMonth = (m: string) => {
+    const list = days.filter((d) => d.day.date.startsWith(m))
+    return { solved: list.reduce((n, d) => n + d.solved, 0), total: list.reduce((n, d) => n + d.total, 0) }
+  }
+  const monthStats = inMonth(shown)
 
   return (
     <div className="card p-3 md:p-4">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {range === 'month' ? (
+          <>
+            <Space.Compact>
+              <Button
+                icon={<ChevronLeft size={14} />}
+                aria-label="Previous month"
+                disabled={at <= 0}
+                onClick={() => setMonth(months[at - 1])}
+              />
+              <Button
+                icon={<ChevronRight size={14} />}
+                aria-label="Next month"
+                disabled={at < 0 || at >= months.length - 1}
+                onClick={() => setMonth(months[at + 1])}
+              />
+            </Space.Compact>
+            <span className="text-[15px] font-semibold">{monthName(shown)}</span>
+            {monthStats.total > 0 && (
+              <span className="tnum text-[12px] text-muted">
+                {monthStats.solved}/{monthStats.total} solved
+              </span>
+            )}
+            {todayDate.slice(0, 7) !== shown && months.includes(todayDate.slice(0, 7)) && (
+              <Button size="small" type="text" shape="round" onClick={() => setMonth(todayDate.slice(0, 7))}>
+                This month
+              </Button>
+            )}
+          </>
+        ) : (
+          <span className="text-[15px] font-semibold">Whole plan</span>
+        )}
+        <span className="flex-1" />
+        {months.length > 1 && (
+          <Segmented
+            size="small"
+            value={range}
+            onChange={(v) => setRange(v as 'month' | 'all')}
+            options={[
+              { label: 'Month', value: 'month' },
+              { label: 'Whole plan', value: 'all' },
+            ]}
+          />
+        )}
+      </div>
+
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
         {DAY_LOADS.map((l) => (
           <span key={l} className="inline-flex items-center gap-1.5">

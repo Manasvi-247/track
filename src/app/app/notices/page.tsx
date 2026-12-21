@@ -9,7 +9,8 @@ import { NoticeCard } from '@/components/notices/NoticeCard'
 import { CalendarFigure } from '@/components/figures/Figures'
 import { NotifyPrompt } from '@/components/notices/NotifyPrompt'
 import { useDeadlineNotifications } from '@/hooks/useDeadlineNotifications'
-import { useNotices, useSettings } from '@/hooks/useData'
+import { useNotices, useSettings, useTablesLoaded } from '@/hooks/useData'
+import { ListSkeleton } from '@/components/Skeletons'
 import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
 import { CATEGORY_SOLID } from '@/lib/notices'
@@ -40,6 +41,7 @@ import {
 export default function NoticesPage() {
   const settings = useSettings()
   const notices = useNotices()
+  const loaded = useTablesLoaded('notices')
   const date = today(settings.dayStartHour)
 
   const [category, setCategory] = useState<Category | 'all'>('all')
@@ -119,7 +121,12 @@ export default function NoticesPage() {
         </span>
       </div>
 
-      {groups.length === 0 ? (
+      {!loaded ? (
+        <div className="space-y-5">
+          <ListSkeleton rows={3} />
+          <ListSkeleton rows={2} />
+        </div>
+      ) : groups.length === 0 ? (
         <div className="card flex flex-col items-center gap-3 py-16 text-center" data-tone="pink">
           <CalendarFigure size={116} />
           <p className="text-[14px] font-medium">

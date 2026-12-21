@@ -5,6 +5,9 @@ import { Check } from 'lucide-react'
 import { repo } from '@/lib/repo'
 import { solvedOf } from '@/domain/worlds'
 import { useToast } from '@/hooks/useToast'
+import { useRevisionItems, useSettings } from '@/hooks/useData'
+import { addRevisionItem } from '@/domain/revisionActions'
+import { today } from '@/lib/date'
 import type { DayLoad, TrackerEntry, World } from '@/lib/types'
 import { LOAD_LABEL } from './NewWorldModal'
 
@@ -44,10 +47,16 @@ export function problemName(world: World, e: TrackerEntry): string {
  *
  * A row being written is held in a busy set, so a double click cannot flip
  * it twice from the same stale value.
+ *
+ * Solving a problem also puts it on the revision ladder, since a problem
+ * solved once and never seen again is mostly forgotten by the exam. Unticking
+ * leaves the revision item alone: it may already have reviews on it.
  */
 export function useSolvedToggle(world: World | undefined) {
   const toast = useToast()
   const pending = useRef(new Set<string>())
+  const revisionItems = useRevisionItems()
+  const settings = useSettings()
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
 
   const toggle = useCallback(
@@ -56,9 +65,20 @@ export function useSolvedToggle(world: World | undefined) {
       pending.current.add(entry.id)
       setBusy(new Set(pending.current))
       try {
+        const solving = !solvedOf(world, entry)
         await repo.trackerEntries.update(entry.id, {
-          values: { ...entry.values, [world.solvedColumnId]: !solvedOf(world, entry) },
+          values: { ...entry.values, [world.solvedColumnId]: solving },
         })
+        const tracked = revisionItems.some((r) => !r.deletedAt && r.trackerEntryId === entry.id)
+        if (solving && !tracked) {
+          const link = Object.values(entry.values).find(
+            (v): v is string => typeof v === 'string' && /^https?:\/\//.test(v),
+          )
+          await addRevisionItem(problemName(world, entry), settings.revisionIntervals, today(), {
+            trackerEntryId: entry.id,
+            sourceUrl: link,
+          })
+        }
       } catch (e) {
         toast.error(e instanceof Error ? e.message : 'Could not save that.')
       } finally {
@@ -66,7 +86,7 @@ export function useSolvedToggle(world: World | undefined) {
         setBusy(new Set(pending.current))
       }
     },
-    [world, toast],
+    [world, toast, revisionItems, settings.revisionIntervals],
   )
 
   return { toggle, busy }

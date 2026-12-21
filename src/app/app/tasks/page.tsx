@@ -8,7 +8,14 @@ import { Page } from '@/components/AppShell'
 import { TaskRow } from '@/components/TaskRow'
 import { TasksFigure } from '@/components/figures/Figures'
 import { CategoryManager } from '@/components/tasks/CategoryManager'
-import { useSettings, useTaskCategories, useTaskCompletions, useTasks } from '@/hooks/useData'
+import {
+  useSettings,
+  useTablesLoaded,
+  useTaskCategories,
+  useTaskCompletions,
+  useTasks,
+} from '@/hooks/useData'
+import { ListSkeleton } from '@/components/Skeletons'
 import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
 import { categoryMap, sortCategories, TONE_CHIP } from '@/domain/categories'
@@ -37,6 +44,7 @@ export default function TasksPage() {
   const tasks = useTasks()
   const completions = useTaskCompletions()
   const categories = useTaskCategories()
+  const loaded = useTablesLoaded('tasks', 'taskCompletions', 'taskCategories')
   const toast = useToast()
 
   const date = today(settings.dayStartHour)
@@ -174,7 +182,9 @@ export default function TasksPage() {
         </span>
       </div>
 
-      {filtered.length === 0 ? (
+      {!loaded ? (
+        <ListSkeleton rows={6} />
+      ) : filtered.length === 0 ? (
         <div className="card flex flex-col items-center gap-3 py-14 text-center" data-tone="pink">
           <TasksFigure size={110} />
           <p className="text-[14px] font-medium">Nothing here</p>

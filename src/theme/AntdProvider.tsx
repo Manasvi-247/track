@@ -103,6 +103,9 @@ export function AntdProvider({ children }: { children: React.ReactNode }) {
         Tabs: { titleFontSize: 13 },
         Modal: { contentBg: cssVar('--surface'), headerBg: cssVar('--surface') },
         Progress: { defaultColor: cssVar('--primary') },
+        // Drawn from the page's own surfaces so a loading screen sits in the
+        // palette rather than in antd's neutral greys, which glare in dark mode.
+        Skeleton: { gradientFromColor: cssVar('--surface-2'), gradientToColor: cssVar('--border') },
       },
     }
   }, [resolved, hydrated])

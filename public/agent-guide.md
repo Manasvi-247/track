@@ -241,9 +241,10 @@ places. Use the task's `scheduledDate` as the date for one-off tasks.
 | `order` | integer | sort order |
 | `archived` | boolean | default `false` |
 
-Built-ins have ids `builtin:dsa`, `builtin:reading`, `builtin:homework`,
-`builtin:essay`, `builtin:exam-prep`, `builtin:project`, `builtin:other`. Never
-delete a built-in (archive it). Before creating a category, check by name
+The app creates the built-ins (DSA, Reading, Homework, Essay, Exam prep,
+Project, Other) on first sign-in. On the server their ids are per account
+(`builtin:<userId>:dsa`, …), so **always look a category up by name** — never
+hard-code an id. Never delete a built-in (archive it). Before creating a category, check by name
 (case-insensitive) — the app removes duplicate names.
 
 ### `taskComments`, `taskAttachments`, `taskActivity` — task detail
@@ -408,13 +409,14 @@ See section 4. Fields:
 | `days` | **req** `WorldDay[]` | sorted by date, one per date |
 | `archived` | boolean | default `false` |
 
-`WorldDay`: `{"id","date","load","topic","learn"?,"classTopics"?,"practiceNote"?,"notes"?}`
+`WorldDay`: `{"id","date","load","topic","learn"?,"classTopics"?,"practiceNote"?,"notes"?,"taskId"?}`
 
 - `id` (unique), `date`, `load` (`light` \| `heavy` \| `revision`) and
   `topic` are required.
 - `learn`: what to read or watch first. `classTopics`: which classes it
   follows up on. `practiceNote`: practice that is an instruction ("redo every
   unsolved problem") rather than a list. `notes`: anything else.
+- `taskId`: the task that stands for this day in Tasks (see section 4).
 
 ### `xpEvents` and `badges` — gamification. **Do not write.**
 
@@ -436,6 +438,13 @@ A **world** is one study plan (e.g. "DSA", "Physics"). It stores only its plan
 - **Progress** is an ordinary **goal** (`world.goalId`), kind
   `tracker-column-sum` over the solved column, with
   `target` = number of live problems.
+- **Day tasks**: each day can point at one ordinary **task** (`day.taskId`)
+  so the plan shows in Tasks and the dashboard's Today list. The app ticks
+  that task done when every problem that day is solved, and reopens it when
+  one is unticked — you only tick problems, never the day task.
+- **Revision**: ticking a problem in the world page also creates a
+  `revisionItems` row for it (`trackerEntryId` = the entry). Ticking through
+  the API does not; add the revision item yourself if the person wants it.
 - The **calendar** and **dashboard** read worlds, trackers and goals directly
   — once the rows exist, every view is up to date. There is nothing else to
   refresh.
@@ -457,7 +466,13 @@ with that name exists. Then, in this order:
 3. **Goal** (only if there is at least one problem): title
    `<name>: solve <N> problems`, `start`/`end` = first/last day, `status`
    `active`, `metric` `{"kind":"tracker-column-sum","target":N,"trackerId":…,"columnId":solvedColumnId}`.
-4. **World** with `start`/`end` = first/last day, the ids above, `days`
+4. **Day tasks** (the app does this by default): one task per day —
+   `title` `<name>: <topic> (<n> problems)` (no count when 0), `categoryId`
+   = the "DSA" category looked up by name, `status` `todo`, `priority`
+   `high` for heavy days else `medium`, `horizon` `daily`, `scheduledDate`
+   and `dueDate` = the day's date, `labels` `[<name>]`, a fresh `ref` from
+   the counter. Put each task's id in that day's `taskId`.
+5. **World** with `start`/`end` = first/last day, the ids above, `days`
    sorted by date (one per date), `archived: false`.
 
 ### Tick a problem solved
@@ -485,13 +500,18 @@ The goal updates by itself (it is computed).
    `<name>: solve <n> problems` — the title with the new N (`problem`
    singular when N = 1).
 
+4. **Keep the day task in step:** PATCH the day's task (`day.taskId`) with
+   the new `title`, `scheduledDate`/`dueDate` and `priority`; a new day gets
+   a new task if the world's other days have them; a deleted day's task is
+   soft-DELETEd.
+
 Moving a day to a new date = change the day's `date` **and** the `date` of
-each of its entries.
+each of its entries **and** its task's dates.
 
 ### Delete a world
 
 Soft-DELETE the world; then, unless asked to keep them, soft-DELETE its
-tracker and its goal. Never hard-delete.
+tracker, its goal and each day's task. Never hard-delete.
 
 ---
 
@@ -538,6 +558,10 @@ post worlds '{"rows":[{"id":"'$WORLD'","name":"DSA","tone":"primary",
     "practiceNote":"Redo every unsolved problem from yesterday first"}]}]}'
 ```
 
+To mirror the days into Tasks as the app does, create the day tasks first
+(section 4, step 4) and put each one's id in its day's `taskId` before
+posting the world.
+
 The plan can come from any spreadsheet or subject — map its columns onto
 `date`, `load`, `topic`, `learn`, `classTopics`, `notes`, and a list of
 problems per day. A practice cell that is an instruction rather than a list
@@ -557,7 +581,7 @@ done
 ### Add tasks for a week
 
 ```sh
-CAT=builtin:dsa
+CAT=$(live taskCategories | jq -r '.[] | select(.name|ascii_downcase=="dsa") | .id')
 for d in 2027-01-04 2027-01-05 2027-01-06; do
   N=$(curl -sf -X POST "${AUTH[@]}" "$BASE/api/counter/taskRef" | jq .value)
   post tasks '{"rows":[{"id":"'$(uid)'","ref":"TRK-'$N'","title":"Revise graphs","categoryId":"'$CAT'",

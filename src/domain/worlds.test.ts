@@ -3,6 +3,9 @@ import type { TrackerEntry, World } from '@/lib/types'
 import { parseCsv } from './csvImport'
 import {
   dayProgress,
+  initialMonth,
+  monthWeeks,
+  planMonths,
   parseLoad,
   parsePlan,
   problemRows,
@@ -157,5 +160,29 @@ describe('custom formats', () => {
     const plan = parsePlan(parseCsv('Date,Topic\n2027-01-01,A\n2027-01-01,B'))
     expect(plan.days.map((d) => d.topic)).toEqual(['A'])
     expect(plan.skipped[0].reason).toMatch(/twice/)
+  })
+})
+
+describe('roadmap months', () => {
+  const plan = { start: '2026-12-26', end: '2027-02-15' }
+
+  it('lists the months a plan touches, across a year end', () => {
+    expect(planMonths(plan)).toEqual(['2026-12', '2027-01', '2027-02'])
+  })
+
+  it('lays a month out Monday-first', () => {
+    // 1 Feb 2027 is a Monday; February 2027 has 28 days: exactly four weeks.
+    const feb = monthWeeks('2027-02')
+    expect(feb).toHaveLength(4)
+    expect(feb[0][0]).toBe('2027-02-01')
+    expect(feb[3][6]).toBe('2027-02-28')
+    // 1 Dec 2026 is a Tuesday.
+    expect(monthWeeks('2026-12')[0].slice(0, 2)).toEqual([null, '2026-12-01'])
+  })
+
+  it('opens on today\'s month, or the nearest end of the plan', () => {
+    expect(initialMonth(plan, '2027-01-10')).toBe('2027-01')
+    expect(initialMonth(plan, '2026-11-02')).toBe('2026-12')
+    expect(initialMonth(plan, '2027-05-01')).toBe('2027-02')
   })
 })

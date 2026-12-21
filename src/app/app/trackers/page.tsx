@@ -9,7 +9,8 @@ import { Page } from '@/components/AppShell'
 import { TrackerGrid } from '@/components/trackers/TrackerGrid'
 import { TrackerCharts } from '@/components/trackers/TrackerCharts'
 import { ColumnManager } from '@/components/trackers/ColumnManager'
-import { useSettings, useTrackerEntries, useTrackers } from '@/hooks/useData'
+import { useSettings, useTablesLoaded, useTrackerEntries, useTrackers } from '@/hooks/useData'
+import { SkeletonLine, TableSkeleton } from '@/components/Skeletons'
 import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
 import {
@@ -31,6 +32,7 @@ import type { AccentTone, TrackerEntry } from '@/lib/types'
 export default function TrackersPage() {
   const trackers = useTrackers()
   const allEntries = useTrackerEntries()
+  const loaded = useTablesLoaded('trackers', 'trackerEntries')
   const settings = useSettings()
   const toast = useToast()
 
@@ -129,7 +131,15 @@ export default function TrackersPage() {
         </div>
       }
     >
-      {trackers.length === 0 ? (
+      {!loaded ? (
+        <div aria-busy aria-label="Loading">
+          <div className="mb-4 flex gap-2">
+            <SkeletonLine width={110} height={30} />
+            <SkeletonLine width={110} height={30} />
+          </div>
+          <TableSkeleton rows={7} cols={5} />
+        </div>
+      ) : trackers.length === 0 ? (
         <EmptyState onCreate={() => setCreating(true)} />
       ) : (
         <>

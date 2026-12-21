@@ -20,7 +20,8 @@ import { AccountMenu, type SessionUser } from './AccountMenu'
 import { ThemeToggle } from './ThemeToggle'
 import { TimerWidget } from './TimerWidget'
 import { ClientOnly } from './ClientOnly'
-import { useWorlds } from '@/hooks/useData'
+import { useTablesLoaded, useWorlds } from '@/hooks/useData'
+import { SkeletonLine } from './Skeletons'
 import { TONE_VAR } from '@/domain/categories'
 
 interface NavEntry {
@@ -92,6 +93,7 @@ function WorldsLink({ active }: { active: boolean }) {
 function WorldsNav() {
   const pathname = usePathname()
   const worlds = useWorlds()
+  const loaded = useTablesLoaded('worlds')
   const listed = worlds
     .filter((w) => !w.archived)
     .sort((a, b) => a.start.localeCompare(b.start))
@@ -101,6 +103,12 @@ function WorldsNav() {
   return (
     <>
       <WorldsLink active={parentActive} />
+      {/* One faint line while the list loads, so the links below don't jump twice. */}
+      {!loaded && (
+        <div className="ml-[18px] px-2.5 py-1.5" aria-hidden>
+          <SkeletonLine width="70%" height={12} />
+        </div>
+      )}
       {listed.map((w) => {
         const href = `${WORLDS_HREF}/${w.id}`
         const active = pathname.startsWith(href)

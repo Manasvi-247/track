@@ -350,3 +350,42 @@ export function roadmapWeeks(world: World): (ISODate | null)[][] {
   if (week.length) weeks.push([...week, ...Array(7 - week.length).fill(null)])
   return weeks
 }
+
+/** The months a plan touches, as `YYYY-MM`, in order. */
+export function planMonths(world: Pick<World, 'start' | 'end'>): string[] {
+  if (!world.start || !world.end || world.end < world.start) return []
+  const months: string[] = []
+  let [y, m] = world.start.slice(0, 7).split('-').map(Number)
+  const last = world.end.slice(0, 7)
+  for (;;) {
+    const key = `${y}-${String(m).padStart(2, '0')}`
+    months.push(key)
+    if (key >= last) break
+    m++
+    if (m > 12) {
+      m = 1
+      y++
+    }
+  }
+  return months
+}
+
+/** Every day of a month (`YYYY-MM`) in Monday-first weeks, padded with nulls. */
+export function monthWeeks(month: string): (ISODate | null)[][] {
+  const first: ISODate = `${month}-01`
+  const lead = (new Date(first + 'T00:00:00').getDay() + 6) % 7
+  const cells: (ISODate | null)[] = Array(lead).fill(null)
+  for (let d = first; d.startsWith(month); d = addDaysISO(d, 1)) cells.push(d)
+  while (cells.length % 7) cells.push(null)
+  const weeks: (ISODate | null)[][] = []
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7))
+  return weeks
+}
+
+/** The month to show first: today's, if the plan covers it, else the nearest end. */
+export function initialMonth(world: Pick<World, 'start' | 'end'>, onDate: ISODate): string {
+  const months = planMonths(world)
+  const now = onDate.slice(0, 7)
+  if (months.includes(now)) return now
+  return now < (months[0] ?? now) ? (months[0] ?? now) : (months[months.length - 1] ?? now)
+}

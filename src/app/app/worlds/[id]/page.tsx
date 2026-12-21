@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { Button, Dropdown, Modal, Segmented } from 'antd'
-import { CalendarPlus, ExternalLink, MoreHorizontal, Target, Trash2 } from 'lucide-react'
+import { CalendarPlus, ExternalLink, ListChecks, MoreHorizontal, Target, Trash2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { Page } from '@/components/AppShell'
 import { WorldToday } from '@/components/worlds/WorldToday'
@@ -12,18 +12,26 @@ import { WorldDayEditor } from '@/components/worlds/WorldDayEditor'
 import { WorldRoadmap } from '@/components/worlds/WorldRoadmap'
 import { WorldProblems, type ProblemFilter } from '@/components/worlds/WorldProblems'
 import { ThinBar, useSolvedToggle } from '@/components/worlds/WorldShared'
-import { useRevisionItems, useSettings, useTrackerEntries, useWorlds } from '@/hooks/useData'
+import {
+  useRevisionItems,
+  useSettings,
+  useTablesLoaded,
+  useTaskCategories,
+  useTasks,
+  useTrackerEntries,
+  useWorlds,
+} from '@/hooks/useData'
+import { CardSkeleton, ListSkeleton, SkeletonLine } from '@/components/Skeletons'
 import { useToast } from '@/hooks/useToast'
+import { repo } from '@/lib/repo'
 import { TONE_VAR } from '@/domain/categories'
 import { dayProgress, summarise, type DayProgress, type WorldSummary } from '@/domain/worlds'
 import { deleteWorld } from '@/domain/worldActions'
+import { createDayTask, worldCategory } from '@/domain/worldTasks'
 import { addDaysISO, daysBetween, fromISODate, today } from '@/lib/date'
 import type { ISODate, RevisionItem, World } from '@/lib/types'
 
 type View = 'today' | 'roadmap' | 'problems'
-
-/** How long an unknown id waits for the data to arrive before saying so. */
-const NOT_FOUND_AFTER_MS = 1500
 
 const PACE: Record<WorldSummary['pace'], { tone: string; text: (s: WorldSummary) => string }> = {
   'on-track': { tone: 'bg-success-soft text-success-soft-fg', text: () => 'On track' },
@@ -47,6 +55,32 @@ export default function WorldPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
   const toast = useToast()
+  const tasks = useTasks()
+  const categories = useTaskCategories()
+  const [addingTasks, setAddingTasks] = useState(false)
+
+  /** For worlds made before days were mirrored into Tasks: one task per day that lacks one. */
+  async function addDayTasks() {
+    if (!world || addingTasks) return
+    setAddingTasks(true)
+    try {
+      const category = worldCategory(world, tasks, categories)
+      const counts = new Map(days.map((d) => [d.day.id, d.total]))
+      const next = [...world.days]
+      let added = 0
+      for (const [i, day] of next.entries()) {
+        if (day.taskId) continue
+        next[i] = { ...day, taskId: await createDayTask(world, day, counts.get(day.id) ?? 0, category) }
+        added++
+      }
+      await repo.worlds.update(world.id, { days: next })
+      toast.success(`Added ${added} day${added === 1 ? '' : 's'} to Tasks`)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not add the tasks.')
+    } finally {
+      setAddingTasks(false)
+    }
+  }
   const settings = useSettings()
   const worlds = useWorlds()
   const world = worlds.find((w) => w.id === id && !w.deletedAt)
@@ -60,7 +94,8 @@ export default function WorldPage() {
   const [filter, setFilter] = useState<ProblemFilter>('all')
   const [query, setQuery] = useState('')
   const [deleting, setDeleting] = useState(false)
-  const [gaveUp, setGaveUp] = useState(false)
+  // "Not found" only once the worlds have loaded; until then it is just slow.
+  const loaded = useTablesLoaded('worlds', 'trackerEntries')
   /**
    * The day open in the editor, held as it was when opened (null progress
    * adds a new day), so saving or deleting does not reshape the closing modal.
@@ -73,10 +108,6 @@ export default function WorldPage() {
     if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) setPicked(day)
   }, [])
 
-  useEffect(() => {
-    const t = setTimeout(() => setGaveUp(true), NOT_FOUND_AFTER_MS)
-    return () => clearTimeout(t)
-  }, [])
 
   const days = useMemo(() => (world ? dayProgress(world, entries, date) : []), [world, entries, date])
   const summary = useMemo(() => (world ? summarise(world, entries, date) : null), [world, entries, date])
@@ -91,9 +122,10 @@ export default function WorldPage() {
   }, [entries, revisionItems])
 
   if (!world || !summary) {
+    if (!loaded) return <WorldSkeleton />
     return (
-      <Page title={gaveUp ? 'World not found' : 'Loading…'}>
-        {gaveUp && (
+      <Page title="World not found">
+        {(
           <div className="card p-6 text-[13px] text-muted">
             This world may have been deleted.{' '}
             <Link href="/app/worlds" className="font-medium text-foreground underline">
@@ -134,6 +166,9 @@ export default function WorldPage() {
             menu={{
               items: [
                 { key: 'add-day', icon: <CalendarPlus size={14} />, label: 'Add a day' },
+                ...(world.days.some((d) => !d.taskId)
+                  ? [{ key: 'tasks', icon: <ListChecks size={14} />, label: 'Add days to Tasks', disabled: addingTasks }]
+                  : []),
                 { key: 'tracker', icon: <ExternalLink size={14} />, label: 'Open problem list in Trackers' },
                 ...(world.goalId ? [{ key: 'goal', icon: <Target size={14} />, label: 'Open goal' }] : []),
                 { type: 'divider' as const },
@@ -141,8 +176,10 @@ export default function WorldPage() {
               ],
               onClick: ({ key }) => {
                 if (key === 'add-day') setEditing({ progress: null })
-                else if (key === 'tracker') router.push(`/app/trackers?t=${world.trackerId}`)
-                else if (key === 'goal') router.push('/app/goals')
+                else if (key === 'tasks') void addDayTasks()
+                // Leaving for another page opens a tab, so the world stays where it was.
+                else if (key === 'tracker') window.open(`/app/trackers?t=${world.trackerId}`, '_blank', 'noopener')
+                else if (key === 'goal') window.open('/app/goals', '_blank', 'noopener')
                 else if (key === 'delete') setDeleting(true)
               },
             }}
@@ -187,7 +224,7 @@ export default function WorldPage() {
           onQuery={setQuery}
           busy={busy}
           onToggle={toggle}
-          onOpenDay={openDay}
+          todayDate={date}
         />
       )}
 
@@ -257,7 +294,7 @@ function SummaryStrip({
           {summary.daysDone} <span className="text-[12px] font-normal text-muted">/ {summary.dayCount}</span>
         </div>
       </Stat>
-      <Link href="/app/revision" className="block">
+      <Link href="/app/revision" target="_blank" rel="noopener" className="block">
         <Stat label="Revision due">
           <div className="tnum text-[15px] font-semibold">
             {revisionDue}{' '}
@@ -343,5 +380,26 @@ function DeleteWorldModal({
         {world.goalId ? ' and its goal in Goals' : ''}. “Delete world and its problems” removes those too.
       </p>
     </Modal>
+  )
+}
+
+/** The world page's shape while its rows load: header, four stats, the day and the side panel. */
+function WorldSkeleton() {
+  return (
+    <div className="flex flex-col gap-4" aria-busy aria-label="Loading world">
+      <div className="flex flex-col gap-2">
+        <SkeletonLine width={180} height={24} />
+        <SkeletonLine width={220} height={12} />
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <CardSkeleton key={i} rows={1} />
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <ListSkeleton rows={6} />
+        <CardSkeleton rows={2} />
+      </div>
+    </div>
   )
 }

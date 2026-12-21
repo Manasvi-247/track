@@ -26,7 +26,8 @@ import {
 import { Page } from '@/components/AppShell'
 import { Avatar } from '@/components/Avatar'
 import { useSettings } from '@/hooks/useData'
-import { repo } from '@/lib/repo'
+import { backendMode, repo } from '@/lib/repo'
+import { CardSkeleton } from '@/components/Skeletons'
 import { useToast } from '@/hooks/useToast'
 import { useTheme } from '@/store/theme'
 import { formatBytes } from '@/lib/attachments'
@@ -81,6 +82,18 @@ export default function SettingsPage() {
       </div>
     </Page>
   )
+}
+
+/**
+ * Holds the place of an account-only section while the server answers.
+ *
+ * Signed out, those sections render nothing at all, so the placeholder is shown
+ * only on the server backend — a local-only visitor would otherwise watch a
+ * card appear and vanish.
+ */
+function AccountSectionSkeleton() {
+  if (backendMode() !== 'server') return null
+  return <CardSkeleton rows={2} />
 }
 
 function Section({
@@ -176,7 +189,10 @@ function PasswordLoginSection() {
   const [state, save, saving] = useActionState<FormState, FormData>(savePasswordLogin, {})
 
   useEffect(() => {
-    void getPasswordLogin().then(setInfo)
+    // A failed lookup settles to "nothing to show" rather than a skeleton forever.
+    void getPasswordLogin()
+      .then(setInfo)
+      .catch(() => setInfo({ signedIn: false, username: null }))
   }, [state])
 
   // Close the form once a save lands. Keyed on `state` alone — a fresh object
@@ -188,7 +204,8 @@ function PasswordLoginSection() {
     }
   }, [state])
 
-  if (!info?.signedIn) return null
+  if (!info) return <AccountSectionSkeleton />
+  if (!info.signedIn) return null
 
   const remove = async () => {
     setRemoving(true)
@@ -295,13 +312,17 @@ function ApiTokensSection() {
   const [error, setError] = useState<string | null>(null)
   const [fresh, setFresh] = useState<string | null>(null)
 
-  const reload = () => listApiTokens().then(setList)
+  const reload = () =>
+    listApiTokens()
+      .then(setList)
+      .catch(() => setList({ signedIn: false, tokens: [] }))
 
   useEffect(() => {
     void reload()
   }, [])
 
-  if (!list?.signedIn) return null
+  if (!list) return <AccountSectionSkeleton />
+  if (!list.signedIn) return null
 
   const create = async () => {
     setBusy(true)

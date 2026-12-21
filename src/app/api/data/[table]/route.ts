@@ -61,6 +61,7 @@ export async function POST(request: Request, { params }: Params) {
         ).map((r: { id: string }) => r.id),
       )
       rows = rows.filter((r) => !present.has(r.id as string))
+      if (table === 'taskCategories') rows = await scopeBuiltinCategories(rows, userId)
       if (rows.length === 0) return Response.json({ inserted: 0 })
       await db.insert(t).values(rows as never).onConflictDoNothing()
       return Response.json({ inserted: rows.length })
@@ -115,4 +116,31 @@ export async function POST(request: Request, { params }: Params) {
   } catch (error) {
     return failed(error)
   }
+}
+
+/**
+ * Built-in categories arrive with fixed ids like `builtin:dsa`, but ids are
+ * global on the server, so the first account to seed would own `builtin:dsa`
+ * and every later account would silently get no categories at all. Each
+ * account gets its own copy (`builtin:<user>:dsa`) instead, and a name the
+ * account already has is skipped, so an older account is never given twins.
+ */
+async function scopeBuiltinCategories(
+  rows: Record<string, unknown>[],
+  userId: string,
+): Promise<Record<string, unknown>[]> {
+  const t = DATA_TABLES.taskCategories
+  const mine = (await db
+    .select({ name: t.name })
+    .from(t)
+    .where(ownedBy('taskCategories', userId))) as { name: string }[]
+  const names = new Set(mine.map((r) => r.name.trim().toLowerCase()))
+  return rows
+    .filter((r) => !names.has(String(r.name).trim().toLowerCase()))
+    .map((r) => {
+      const id = String(r.id)
+      return id.startsWith('builtin:') && !id.startsWith(`builtin:${userId}:`)
+        ? { ...r, id: `builtin:${userId}:${id.slice('builtin:'.length)}` }
+        : r
+    })
 }

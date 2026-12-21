@@ -8,7 +8,8 @@ import { Globe, Plus } from 'lucide-react'
 import { Page } from '@/components/AppShell'
 import { NewWorldModal } from '@/components/worlds/NewWorldModal'
 import { CARD_TONE, dayLabel, paceLine } from '@/components/dashboard/WorldCard'
-import { useSettings, useTrackerEntries, useWorlds } from '@/hooks/useData'
+import { useSettings, useTablesLoaded, useTrackerEntries, useWorlds } from '@/hooks/useData'
+import { CardGridSkeleton } from '@/components/Skeletons'
 import { TONE_VAR } from '@/domain/categories'
 import { summarise } from '@/domain/worlds'
 import { prettyDate, today } from '@/lib/date'
@@ -26,6 +27,7 @@ export default function WorldsPage() {
   const settings = useSettings()
   const worlds = useWorlds()
   const entries = useTrackerEntries()
+  const loaded = useTablesLoaded('worlds', 'trackerEntries')
   const [creating, setCreating] = useState(false)
 
   const date = today(settings.dayStartHour)
@@ -50,7 +52,9 @@ export default function WorldsPage() {
         )
       }
     >
-      {shown.length === 0 ? (
+      {!loaded ? (
+        <CardGridSkeleton count={3} rows={3} />
+      ) : shown.length === 0 ? (
         <div className="card flex flex-col items-center gap-3 py-16 text-center" data-tone="lav">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft text-primary-soft-fg">
             <Globe size={26} />

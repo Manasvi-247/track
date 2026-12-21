@@ -422,6 +422,8 @@ export interface WorldDay {
   learn?: string
   /** Which classes this day follows up on. */
   classTopics?: string
+  /** The task that stands for this day in Tasks; it ticks itself off once every problem is solved. */
+  taskId?: ID | null
   /** Practice that is an instruction ("redo every unsolved problem…") rather than a list of problems. */
   practiceNote?: string
   notes?: string

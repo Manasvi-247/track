@@ -7,6 +7,8 @@ import { repo } from '@/lib/repo'
 import { uuidv7 } from '@/lib/id'
 import { solvedOf, splitProblems, type DayProgress } from '@/domain/worlds'
 import { useToast } from '@/hooks/useToast'
+import { useTaskCategories, useTasks } from '@/hooks/useData'
+import { createDayTask, removeDayTask, updateDayTask, worldCategory } from '@/domain/worldTasks'
 import { DAY_LOADS, type DayLoad, type ISODate, type World, type WorldDay } from '@/lib/types'
 
 const LOAD_OPTIONS: { label: string; value: DayLoad }[] = DAY_LOADS.map((l) => ({
@@ -120,6 +122,8 @@ function EditorBody({
   onSaved?: (date: ISODate | null) => void
 }) {
   const toast = useToast()
+  const tasks = useTasks()
+  const categories = useTaskCategories()
   const day = progress?.day
   const [date, setDate] = useState<ISODate>(day?.date ?? defaultDate)
   const [load, setLoad] = useState<DayLoad>(day?.load ?? 'light')
@@ -179,7 +183,15 @@ function EditorBody({
         practiceNote: practiceNote.trim() || undefined,
         notes: notes.trim() || undefined,
       }
-      const nextDay: WorldDay = { id: day?.id ?? uuidv7(), ...fields }
+      const nextDay: WorldDay = { id: day?.id ?? uuidv7(), taskId: day?.taskId ?? null, ...fields }
+      const problemCount = drafts.filter((p) => p.name.trim()).length
+      // The day's task follows its title, date and problem count; a new day gets
+      // one only if the world mirrors its days into Tasks at all.
+      if (nextDay.taskId) {
+        await updateDayTask(world, nextDay, problemCount)
+      } else if (!day && world.days.some((d) => d.taskId)) {
+        nextDay.taskId = await createDayTask(world, nextDay, problemCount, worldCategory(world, tasks, categories))
+      }
       const days = sortDays(
         day ? world.days.map((d) => (d.id === day.id ? nextDay : d)) : [...world.days, nextDay],
       )
@@ -231,6 +243,7 @@ function EditorBody({
     setBusy('delete')
     try {
       for (const e of original) await repo.trackerEntries.remove(e.id)
+      await removeDayTask(day)
       const days = world.days.filter((d) => d.id !== day.id)
       const { start, end } = bounds(sortDays(days), world)
       await repo.worlds.update(world.id, { days, start, end })

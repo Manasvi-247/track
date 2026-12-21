@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useRef, useState } from 'react'
-import { Alert, Button, Input, Modal, Select } from 'antd'
+import { Alert, Button, Checkbox, Input, Modal, Select } from 'antd'
 import { FileUp } from 'lucide-react'
 import { parseCsv } from '@/domain/csvImport'
 import { guessMapping, parsePlan, PLAN_FIELDS, type PlanField, type PlanMapping } from '@/domain/worlds'
@@ -9,6 +9,8 @@ import { createWorld } from '@/domain/worldActions'
 import { TONE_VAR } from '@/domain/categories'
 import { prettyDate, today } from '@/lib/date'
 import { useToast } from '@/hooks/useToast'
+import { useTaskCategories } from '@/hooks/useData'
+import { defaultWorldCategory } from '@/domain/worldTasks'
 import type { AccentTone, World } from '@/lib/types'
 
 const TONES: AccentTone[] = ['primary', 'info', 'success', 'warn', 'pink', 'danger']
@@ -50,6 +52,12 @@ export function NewWorldModal({
   const [startDate, setStartDate] = useState<string>(today())
   const [pasting, setPasting] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
+  const categories = useTaskCategories().filter((c) => !c.archived)
+  const [picked, setPicked] = useState<string | null>(null)
+  // Until the user picks, follow the default, which only exists once categories load.
+  const categoryId =
+    picked && categories.some((c) => c.id === picked) ? picked : defaultWorldCategory(categories)
+  const [withTasks, setWithTasks] = useState(true)
 
   const plan = useMemo(
     () => (source && mapping ? parsePlan(source.table, { mapping, startDate: startDate || null }) : null),
@@ -81,7 +89,9 @@ export function NewWorldModal({
         name: name.trim() || 'Untitled world',
         tone,
         days: plan.days,
-        onProgress: (done, total) => setBusy(`Adding problems ${done}/${total}…`),
+        categoryId,
+        withTasks,
+        onProgress: setBusy,
       })
       toast.success(`“${world.name}” is ready`)
       reset()
@@ -217,6 +227,29 @@ export function NewWorldModal({
             missing={missing}
             onClear={reset}
           />
+        )}
+
+        {plan && plan.days.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[12px] bg-surface-2 px-3 py-2.5 text-[13px]">
+            <Checkbox checked={withTasks} onChange={(e) => setWithTasks(e.target.checked)}>
+              Add each day to Tasks
+            </Checkbox>
+            {withTasks && (
+              <>
+                <span className="text-muted">in</span>
+                <Select
+                  size="small"
+                  className="min-w-[140px]"
+                  value={categoryId}
+                  onChange={setPicked}
+                  options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                />
+              </>
+            )}
+            <span className="w-full text-[12px] text-muted">
+              One task per day, ticked off by itself once all that day’s problems are solved.
+            </span>
+          </div>
         )}
       </div>
     </Modal>

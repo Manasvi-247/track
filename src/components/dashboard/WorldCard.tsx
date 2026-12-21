@@ -2,7 +2,8 @@
 
 import { useMemo } from 'react'
 import Link from 'next/link'
-import { Button, Progress } from 'antd'
+import { Button, Progress, Skeleton } from 'antd'
+import { SkeletonLine } from '@/components/Skeletons'
 import { AlertTriangle, ArrowRight } from 'lucide-react'
 import { TONE_VAR } from '@/domain/categories'
 import { summarise, type WorldSummary } from '@/domain/worlds'
@@ -72,15 +73,21 @@ function isCurrent(world: World, date: ISODate): boolean {
  * much of it is done, and whether earlier days left anything behind. Renders
  * nothing when no world is running, so the dashboard is unchanged for anyone
  * who has never made one.
+ *
+ * While `loading`, holds a single placeholder card instead — most people who
+ * have a world have one running, so the dashboard keeps its shape rather than
+ * pushing everything down when the rows arrive.
  */
 export function WorldCards({
   worlds,
   entries,
   date,
+  loading = false,
 }: {
   worlds: World[]
   entries: TrackerEntry[]
   date: ISODate
+  loading?: boolean
 }) {
   const current = useMemo(
     () =>
@@ -90,6 +97,14 @@ export function WorldCards({
         .map((w) => ({ world: w, summary: summarise(w, entries, date) })),
     [worlds, entries, date],
   )
+
+  if (loading) {
+    return (
+      <div className="mb-4 grid gap-4 md:grid-cols-2">
+        <WorldCardSkeleton />
+      </div>
+    )
+  }
 
   if (current.length === 0) return null
 
@@ -154,6 +169,24 @@ function WorldCard({ world, summary, date }: { world: World; summary: WorldSumma
           Open <ArrowRight size={12} className="ml-0.5 inline" />
         </Button>
       </Link>
+    </div>
+  )
+}
+
+/** Stands in for a world card while the worlds and their tracker load. */
+export function WorldCardSkeleton() {
+  return (
+    <div className="card p-4" aria-hidden>
+      <div className="mb-3 flex items-center gap-2">
+        <Skeleton.Avatar active size={8} shape="circle" />
+        <SkeletonLine width={150} height={12} />
+        <span className="flex-1" />
+        <SkeletonLine width={70} height={12} />
+      </div>
+      <SkeletonLine width={80} height={11} />
+      <SkeletonLine width="55%" height={18} className="mt-1.5" />
+      <SkeletonLine width="100%" height={6} className="mt-3" />
+      <Skeleton.Button active size="small" shape="round" className="mt-3" style={{ width: 64, minWidth: 0 }} />
     </div>
   )
 }
