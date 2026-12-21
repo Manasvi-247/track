@@ -1,5 +1,6 @@
 import { and, inArray } from 'drizzle-orm'
-import { currentUserId, failed, unauthorised } from '@/server/session'
+import { failed, unauthorised } from '@/server/session'
+import { requestUserId } from '@/server/apiTokens'
 import {
   DATA_TABLES,
   coerceRow,
@@ -12,11 +13,11 @@ import {
 type Params = { params: Promise<{ table: string }> }
 
 /** Every row of one table belonging to the signed-in user, soft-deleted included. */
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const { table } = await params
   if (!isDataTable(table)) return Response.json({ error: 'Unknown table' }, { status: 404 })
 
-  const userId = await currentUserId()
+  const userId = await requestUserId(request)
   if (!userId) return unauthorised()
 
   try {
@@ -38,7 +39,7 @@ export async function POST(request: Request, { params }: Params) {
   const { table } = await params
   if (!isDataTable(table)) return Response.json({ error: 'Unknown table' }, { status: 404 })
 
-  const userId = await currentUserId()
+  const userId = await requestUserId(request)
   if (!userId) return unauthorised()
 
   try {
@@ -85,13 +86,21 @@ export async function POST(request: Request, { params }: Params) {
     await db.transaction(async (tx) => {
       for (const row of rows) {
         try {
-          await tx.transaction(async (savepoint) => {
-            await savepoint
+          const written = await tx.transaction(async (savepoint) =>
+            savepoint
               .insert(t)
               .values(row as never)
-              .onConflictDoUpdate({ target: t.id, set: row as never })
-          })
-          inserted += 1
+              .onConflictDoUpdate({
+                target: t.id,
+                set: row as never,
+                // Ids are global, so an id that belongs to another account
+                // must not be overwritten (and taken over) by this one.
+                setWhere: ownedBy(table, userId),
+              })
+              .returning({ id: t.id }),
+          )
+          if (written.length) inserted += 1
+          else skipped += 1
         } catch (error) {
           // 23505 is a unique violation: the row already exists under a
           // different id, so the stored one wins and this one is dropped.

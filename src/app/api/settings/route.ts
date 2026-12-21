@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
-import { currentUserId, unauthorised } from '@/server/session'
+import { unauthorised } from '@/server/session'
+import { requestUserId } from '@/server/apiTokens'
 import { db, schema } from '@/server/db'
 import { DEFAULT_SETTINGS, type NotificationPrefs, type Settings } from '@/lib/types'
 
@@ -23,8 +24,8 @@ function fromBody(body: Record<string, unknown>) {
 }
 
 /** Settings is one row per user rather than a collection. */
-export async function GET() {
-  const userId = await currentUserId()
+export async function GET(request: Request) {
+  const userId = await requestUserId(request)
   if (!userId) return unauthorised()
 
   const [row] = await db
@@ -51,7 +52,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const userId = await currentUserId()
+  const userId = await requestUserId(request)
   if (!userId) return unauthorised()
 
   const patch = fromBody((await request.json()) as Record<string, unknown>)
