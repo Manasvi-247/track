@@ -20,6 +20,7 @@ import type {
   TaskCompletion,
   Tracker,
   TrackerEntry,
+  World,
   XpEvent,
 } from './types'
 
@@ -53,6 +54,7 @@ export class TrackrDB extends Dexie {
   notes!: Table<Note, string>
   dayMarks!: Table<DayMark, string>
   notices!: Table<Notice, string>
+  worlds!: Table<World, string>
   xpEvents!: Table<XpEvent, string>
   badges!: Table<BadgeAward, string>
   settings!: Table<Settings, string>
@@ -83,6 +85,8 @@ export class TrackrDB extends Dexie {
       badges: 'id, &key',
       settings: 'id',
     })
+    // Worlds arrived later; Dexie carries every other store forward unchanged.
+    this.version(2).stores({ worlds: 'id' })
   }
 }
 
@@ -112,7 +116,7 @@ export function getDb(): TrackrDB {
 }
 
 /** The schema version stamped into exports, so imports can be validated. */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 /**
  * Ask the browser to keep our data around. Without this, IndexedDB can be

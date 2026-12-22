@@ -9,7 +9,8 @@ import { Page } from '@/components/AppShell'
 import { TrackerGrid } from '@/components/trackers/TrackerGrid'
 import { TrackerCharts } from '@/components/trackers/TrackerCharts'
 import { ColumnManager } from '@/components/trackers/ColumnManager'
-import { useSettings, useTrackerEntries, useTrackers } from '@/hooks/useData'
+import { useSettings, useTablesLoaded, useTrackerEntries, useTrackers } from '@/hooks/useData'
+import { SkeletonLine, TableSkeleton } from '@/components/Skeletons'
 import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
 import {
@@ -31,6 +32,7 @@ import type { AccentTone, TrackerEntry } from '@/lib/types'
 export default function TrackersPage() {
   const trackers = useTrackers()
   const allEntries = useTrackerEntries()
+  const loaded = useTablesLoaded('trackers', 'trackerEntries')
   const settings = useSettings()
   const toast = useToast()
 
@@ -41,7 +43,11 @@ export default function TrackersPage() {
   // Follow the list rather than pinning to a tracker that may have been deleted.
   useEffect(() => {
     if (trackers.length === 0) setActiveId(null)
-    else if (!activeId || !trackers.some((t) => t.id === activeId)) setActiveId(trackers[0].id)
+    else if (!activeId || !trackers.some((t) => t.id === activeId)) {
+      // A world links here with ?t=<tracker id> to open its problem list.
+      const wanted = new URLSearchParams(window.location.search).get('t')
+      setActiveId(trackers.some((t) => t.id === wanted) ? wanted : trackers[0].id)
+    }
   }, [trackers, activeId])
 
   const active = trackers.find((t) => t.id === activeId) ?? null
@@ -125,7 +131,15 @@ export default function TrackersPage() {
         </div>
       }
     >
-      {trackers.length === 0 ? (
+      {!loaded ? (
+        <div aria-busy aria-label="Loading">
+          <div className="mb-4 flex gap-2">
+            <SkeletonLine width={110} height={30} />
+            <SkeletonLine width={110} height={30} />
+          </div>
+          <TableSkeleton rows={7} cols={5} />
+        </div>
+      ) : trackers.length === 0 ? (
         <EmptyState onCreate={() => setCreating(true)} />
       ) : (
         <>

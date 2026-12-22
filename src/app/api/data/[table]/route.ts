@@ -1,5 +1,6 @@
 import { and, inArray } from 'drizzle-orm'
-import { currentUserId, failed, unauthorised } from '@/server/session'
+import { failed, unauthorised } from '@/server/session'
+import { requestUserId } from '@/server/apiTokens'
 import {
   DATA_TABLES,
   coerceRow,
@@ -12,11 +13,11 @@ import {
 type Params = { params: Promise<{ table: string }> }
 
 /** Every row of one table belonging to the signed-in user, soft-deleted included. */
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const { table } = await params
   if (!isDataTable(table)) return Response.json({ error: 'Unknown table' }, { status: 404 })
 
-  const userId = await currentUserId()
+  const userId = await requestUserId(request)
   if (!userId) return unauthorised()
 
   try {
@@ -38,7 +39,7 @@ export async function POST(request: Request, { params }: Params) {
   const { table } = await params
   if (!isDataTable(table)) return Response.json({ error: 'Unknown table' }, { status: 404 })
 
-  const userId = await currentUserId()
+  const userId = await requestUserId(request)
   if (!userId) return unauthorised()
 
   try {
@@ -60,6 +61,7 @@ export async function POST(request: Request, { params }: Params) {
         ).map((r: { id: string }) => r.id),
       )
       rows = rows.filter((r) => !present.has(r.id as string))
+      if (table === 'taskCategories') rows = await scopeBuiltinCategories(rows, userId)
       if (rows.length === 0) return Response.json({ inserted: 0 })
       await db.insert(t).values(rows as never).onConflictDoNothing()
       return Response.json({ inserted: rows.length })
@@ -85,13 +87,21 @@ export async function POST(request: Request, { params }: Params) {
     await db.transaction(async (tx) => {
       for (const row of rows) {
         try {
-          await tx.transaction(async (savepoint) => {
-            await savepoint
+          const written = await tx.transaction(async (savepoint) =>
+            savepoint
               .insert(t)
               .values(row as never)
-              .onConflictDoUpdate({ target: t.id, set: row as never })
-          })
-          inserted += 1
+              .onConflictDoUpdate({
+                target: t.id,
+                set: row as never,
+                // Ids are global, so an id that belongs to another account
+                // must not be overwritten (and taken over) by this one.
+                setWhere: ownedBy(table, userId),
+              })
+              .returning({ id: t.id }),
+          )
+          if (written.length) inserted += 1
+          else skipped += 1
         } catch (error) {
           // 23505 is a unique violation: the row already exists under a
           // different id, so the stored one wins and this one is dropped.
@@ -106,4 +116,31 @@ export async function POST(request: Request, { params }: Params) {
   } catch (error) {
     return failed(error)
   }
+}
+
+/**
+ * Built-in categories arrive with fixed ids like `builtin:dsa`, but ids are
+ * global on the server, so the first account to seed would own `builtin:dsa`
+ * and every later account would silently get no categories at all. Each
+ * account gets its own copy (`builtin:<user>:dsa`) instead, and a name the
+ * account already has is skipped, so an older account is never given twins.
+ */
+async function scopeBuiltinCategories(
+  rows: Record<string, unknown>[],
+  userId: string,
+): Promise<Record<string, unknown>[]> {
+  const t = DATA_TABLES.taskCategories
+  const mine = (await db
+    .select({ name: t.name })
+    .from(t)
+    .where(ownedBy('taskCategories', userId))) as { name: string }[]
+  const names = new Set(mine.map((r) => r.name.trim().toLowerCase()))
+  return rows
+    .filter((r) => !names.has(String(r.name).trim().toLowerCase()))
+    .map((r) => {
+      const id = String(r.id)
+      return id.startsWith('builtin:') && !id.startsWith(`builtin:${userId}:`)
+        ? { ...r, id: `builtin:${userId}:${id.slice('builtin:'.length)}` }
+        : r
+    })
 }

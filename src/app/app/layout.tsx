@@ -2,6 +2,7 @@ import { AppShell } from '@/components/AppShell'
 import { ClientOnly, PageSkeleton } from '@/components/ClientOnly'
 import { DataBootstrap } from '@/components/DataBootstrap'
 import { MigrateBanner } from '@/components/MigrateBanner'
+import { WorldTaskSync } from '@/components/worlds/WorldTaskSync'
 import { auth } from '@/server/auth'
 
 /**
@@ -19,7 +20,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <AppShell user={user ? { name: user.name, email: user.email, image: user.image } : null}>
       <DataBootstrap signedIn={Boolean(user)} />
       {user?.id && <MigrateBanner userId={user.id} />}
-      <ClientOnly fallback={<PageSkeleton />}>{children}</ClientOnly>
+      <ClientOnly fallback={<PageSkeleton />}>
+        <WorldTaskSync />
+        {children}
+      </ClientOnly>
     </AppShell>
   )
 }

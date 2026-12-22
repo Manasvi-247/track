@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { CardSkeleton, SkeletonLine } from './Skeletons'
 
 /**
  * Defers rendering until after mount.
@@ -27,13 +28,13 @@ export function ClientOnly({
 /** Skeleton shown for the split second before the client takes over. */
 export function PageSkeleton() {
   return (
-    <div className="mx-auto max-w-[1200px] animate-pulse px-4 py-5 md:px-7 md:py-6">
-      <div className="mb-5 h-7 w-52 rounded-lg bg-surface-2" />
+    <div className="mx-auto max-w-[1200px] px-4 py-5 md:px-7 md:py-6" aria-busy aria-label="Loading">
+      <SkeletonLine width={208} height={28} className="mb-5" />
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="h-40 rounded-card bg-surface-2" />
-        <div className="h-40 rounded-card bg-surface-2 lg:col-span-2" />
-        <div className="h-32 rounded-card bg-surface-2" />
-        <div className="h-32 rounded-card bg-surface-2 lg:col-span-2" />
+        <CardSkeleton rows={3} />
+        <CardSkeleton rows={3} className="lg:col-span-2" />
+        <CardSkeleton rows={2} />
+        <CardSkeleton rows={2} className="lg:col-span-2" />
       </div>
     </div>
   )

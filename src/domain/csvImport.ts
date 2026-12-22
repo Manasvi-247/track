@@ -140,9 +140,9 @@ export function parseDate(raw: string): ISODate | null {
     return monthFirst ? validDate(y, a, b) : validDate(y, b, a)
   }
 
-  // "Dec 21, 2026", "21 December 2026" — only when there is a word in it, so
-  // a bare number is never read as a timestamp.
-  if (/[a-z]/i.test(s)) {
+  // "Dec 21, 2026", "21 December 2026" — only with a month name and a year in
+  // it. Engines read far more than that: "Day 1" comes back as 1 Jan 2001.
+  if (/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.test(s) && /\b\d{4}\b/.test(s)) {
     const t = Date.parse(s)
     if (!Number.isNaN(t)) {
       const d = new Date(t)

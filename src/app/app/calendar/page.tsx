@@ -1,10 +1,12 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Button, Segmented, Space, Tooltip } from 'antd'
+import Link from 'next/link'
+import { Button, Segmented, Skeleton, Space, Tooltip } from 'antd'
 import { CalendarDays, ChevronLeft, ChevronRight, Timer } from 'lucide-react'
 import { Page } from '@/components/AppShell'
 import { CalendarFigure } from '@/components/figures/Figures'
+import { SkeletonLine } from '@/components/Skeletons'
 import { TaskDetail } from '@/components/tasks/TaskDetail'
 import {
   useFocusSessions,
@@ -12,7 +14,11 @@ import {
   useTaskCategories,
   useTaskCompletions,
   useTasks,
+  useTrackerEntries,
+  useWorlds,
+  useTablesLoaded,
 } from '@/hooks/useData'
+import { dayProgress, type DayProgress } from '@/domain/worlds'
 import {
   dayVerdict,
   layoutDay,
@@ -24,7 +30,15 @@ import { resolveCategory, categoryMap, TONE_VAR } from '@/domain/categories'
 import { tasksForDate } from '@/domain/today'
 import { addDaysISO, formatMinutes, fromISODate, prettyDate, today } from '@/lib/date'
 import { format } from 'date-fns'
-import type { ISODate } from '@/lib/types'
+import type { ISODate, World } from '@/lib/types'
+
+/** A world's plan for one date, as shown in the calendar's all-day band. */
+interface PlanChip {
+  world: World
+  progress: DayProgress
+}
+
+const LOAD_TEXT = { light: 'Light', heavy: 'Heavy', revision: 'Revision' } as const
 
 type View = 'day' | 'week'
 
@@ -44,6 +58,16 @@ export default function CalendarPage() {
   const sessions = useFocusSessions()
   const completions = useTaskCompletions()
   const categories = useTaskCategories()
+  const worlds = useWorlds()
+  const entries = useTrackerEntries()
+  const loaded = useTablesLoaded(
+    'tasks',
+    'focusSessions',
+    'taskCompletions',
+    'taskCategories',
+    'worlds',
+    'trackerEntries',
+  )
 
   const todayIso = today(settings.dayStartHour)
   const [view, setView] = useState<View>('week')
@@ -58,6 +82,21 @@ export default function CalendarPage() {
     () => dates.map((d) => layoutDay(d, tasks, sessions, settings.dayStartHour)),
     [dates.join(), tasks, sessions, settings.dayStartHour],
   )
+  // Plan days have no time of day, so they sit in the all-day band like untimed tasks.
+  const plans = useMemo(() => {
+    const byDate = new Map<ISODate, PlanChip[]>()
+    for (const world of worlds) {
+      if (world.archived) continue
+      for (const progress of dayProgress(world, entries, todayIso)) {
+        const list = byDate.get(progress.day.date) ?? []
+        list.push({ world, progress })
+        byDate.set(progress.day.date, list)
+      }
+    }
+    return byDate
+  }, [worlds, entries, todayIso])
+  const anyPlans = dates.some((d) => plans.has(d))
+
   const { from, to } = visibleHours(days)
   const hours = Array.from({ length: to - from }, (_, i) => from + i)
   const gridHeight = (to - from) * 60 * PPM
@@ -109,52 +148,66 @@ export default function CalendarPage() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <span className="text-[15px] font-semibold">{label}</span>
         <span className="flex-1" />
-        <span className="chip bg-primary-soft text-primary-soft-fg">
-          <CalendarDays size={11} /> {formatMinutes(totals.planned)} planned
-        </span>
-        <span className="chip bg-success-soft text-success-soft-fg">
-          <Timer size={11} /> {formatMinutes(totals.logged)} logged
-        </span>
+        {loaded ? (
+          <>
+            <span className="chip bg-primary-soft text-primary-soft-fg">
+              <CalendarDays size={11} /> {formatMinutes(totals.planned)} planned
+            </span>
+            <span className="chip bg-success-soft text-success-soft-fg">
+              <Timer size={11} /> {formatMinutes(totals.logged)} logged
+            </span>
+          </>
+        ) : (
+          <>
+            <Skeleton.Button active size="small" shape="round" style={{ width: 96, minWidth: 0 }} />
+            <Skeleton.Button active size="small" shape="round" style={{ width: 96, minWidth: 0 }} />
+          </>
+        )}
       </div>
 
-      <div className="card overflow-hidden">
-        <div className="overflow-x-auto">
-          <div className="flex" style={{ minWidth: view === 'week' ? 860 : 420 }}>
-            {/* hour ruler */}
-            <div className="w-[52px] shrink-0 border-r border-border bg-surface-2">
-              <div className="h-[64px] border-b border-border" />
-              <div className="relative" style={{ height: gridHeight }}>
-                {hours.map((h, i) => (
-                  <div
-                    key={h}
-                    className="tnum absolute right-2 text-[10.5px] text-muted"
-                    style={{ top: i * 60 * PPM - 6 }}
-                  >
-                    {String(h).padStart(2, '0')}:00
-                  </div>
-                ))}
+      {!loaded ? (
+        <CalendarSkeleton columns={dates.length} height={gridHeight + 64} />
+      ) : (
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <div className="flex" style={{ minWidth: view === 'week' ? 860 : 420 }}>
+              {/* hour ruler */}
+              <div className="w-[52px] shrink-0 border-r border-border bg-surface-2">
+                <div className="h-[64px] border-b border-border" />
+                <div className="relative" style={{ height: gridHeight }}>
+                  {hours.map((h, i) => (
+                    <div
+                      key={h}
+                      className="tnum absolute right-2 text-[10.5px] text-muted"
+                      style={{ top: i * 60 * PPM - 6 }}
+                    >
+                      {String(h).padStart(2, '0')}:00
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            {days.map((day) => (
-              <DayColumn
-                key={day.date}
-                day={day}
-                isToday={day.date === todayIso}
-                from={from}
-                hours={hours}
-                gridHeight={gridHeight}
-                catMap={catMap}
-                completions={completions}
-                tasks={tasks}
-                onOpenTask={setOpenTaskId}
-              />
-            ))}
+              {days.map((day) => (
+                <DayColumn
+                  key={day.date}
+                  day={day}
+                  isToday={day.date === todayIso}
+                  from={from}
+                  hours={hours}
+                  gridHeight={gridHeight}
+                  catMap={catMap}
+                  completions={completions}
+                  tasks={tasks}
+                  onOpenTask={setOpenTaskId}
+                  plans={plans.get(day.date) ?? []}
+                />
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {totals.planned === 0 && totals.logged === 0 && (
+      {loaded && totals.planned === 0 && totals.logged === 0 && !anyPlans && (
         <div className="card mt-4 flex flex-col items-center gap-3 py-12 text-center" data-tone="blue">
           <CalendarFigure size={100} />
           <p className="text-[14px] font-medium">Nothing on this week</p>
@@ -175,6 +228,25 @@ export default function CalendarPage() {
   )
 }
 
+/** The week grid's outline, with a few blocks standing in for the day's plan. */
+function CalendarSkeleton({ columns, height }: { columns: number; height: number }) {
+  return (
+    <div className="card flex overflow-hidden" style={{ height }} aria-busy aria-label="Loading">
+      <div className="w-[52px] shrink-0 border-r border-border bg-surface-2" />
+      {Array.from({ length: columns }, (_, i) => (
+        <div key={i} className="flex min-w-0 flex-1 flex-col gap-3 border-r border-border p-2 last:border-r-0">
+          <SkeletonLine width="60%" height={12} />
+          <SkeletonLine width="40%" height={10} />
+          <div style={{ marginTop: 24 + ((i * 37) % 80) }}>
+            <SkeletonLine width="100%" height={44} />
+          </div>
+          {i % 2 === 0 && <SkeletonLine width="100%" height={28} />}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function DayColumn({
   day,
   isToday,
@@ -185,8 +257,10 @@ function DayColumn({
   completions,
   tasks,
   onOpenTask,
+  plans,
 }: {
   day: CalendarDay
+  plans: PlanChip[]
   isToday: boolean
   from: number
   hours: number[]
@@ -227,6 +301,30 @@ function DayColumn({
           </div>
         </Tooltip>
       </div>
+
+      {plans.length > 0 && (
+        <div className="flex flex-col gap-1 border-b border-border p-1.5">
+          {plans.map(({ world, progress }) => (
+            <Link
+              key={world.id}
+              href={`/app/worlds/${world.id}?day=${day.date}`}
+              target="_blank"
+              rel="noopener"
+              title={`${world.name}: ${progress.day.topic}`}
+              className="block min-w-0 rounded-md border-l-[3px] bg-surface-2 px-1.5 py-1 text-[11px] leading-tight hover:bg-primary-soft"
+              style={{ borderLeftColor: TONE_VAR[world.tone] }}
+            >
+              <span className="block truncate font-medium">{progress.day.topic}</span>
+              <span className="tnum block text-[10px] text-muted">
+                {progress.total > 0
+                  ? `${progress.solved}/${progress.total} solved`
+                  : LOAD_TEXT[progress.day.load]}
+                {progress.done && progress.total > 0 ? ' ✓' : ''}
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
 
       {day.untimed.length > 0 && (
         <div className="flex flex-wrap gap-1 border-b border-border bg-surface-2/60 p-1.5">

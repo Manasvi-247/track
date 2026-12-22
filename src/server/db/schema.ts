@@ -377,6 +377,27 @@ export const notices = pgTable(
   (t) => [index('notice_user_due_idx').on(t.userId, t.dueDate)],
 )
 
+/* ---------------------------------------------------------------- worlds */
+
+export const worlds = pgTable(
+  'world',
+  {
+    ...owned(),
+    name: text('name').notNull(),
+    tone: text('tone').notNull(),
+    start: text('start').notNull(),
+    end: text('end').notNull(),
+    trackerId: text('tracker_id').notNull(),
+    problemColumnId: text('problem_column_id').notNull(),
+    solvedColumnId: text('solved_column_id').notNull(),
+    goalId: text('goal_id'),
+    // A plan is read and written whole, and is a few hundred rows at most.
+    days: jsonb('days').notNull(),
+    archived: boolean('archived').notNull().default(false),
+  },
+  (t) => [index('world_user_idx').on(t.userId)],
+)
+
 /* ---------------------------------------------------------- gamification */
 
 export const xpEvents = pgTable(
@@ -430,4 +451,34 @@ export const counters = pgTable(
     value: integer('value').notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.userId, t.name] })],
+)
+
+/* ------------------------------------------------------------ api tokens */
+
+/**
+ * Personal API tokens: a bearer credential that acts as the account, for
+ * scripts and agents that cannot carry a session cookie.
+ *
+ * Only a SHA-256 of the token is stored. The token itself is 32 random bytes,
+ * so a slow password hash would add nothing but latency to every request.
+ */
+export const apiTokens = pgTable(
+  'api_token',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    /** The first characters of the token, so the owner can tell tokens apart. */
+    prefix: text('prefix').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    /** Null never expires. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+  },
+  (t) => [index('api_token_user_idx').on(t.userId)],
 )

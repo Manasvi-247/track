@@ -13,7 +13,9 @@ import {
   useTaskCompletions,
   useTrackerEntries,
   useTrackers,
+  useTablesLoaded,
 } from '@/hooks/useData'
+import { CardGridSkeleton } from '@/components/Skeletons'
 import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
 import {
@@ -57,6 +59,7 @@ export default function GoalsPage() {
   const completions = useTaskCompletions()
   const sessions = useFocusSessions()
   const trackerEntries = useTrackerEntries()
+  const loaded = useTablesLoaded('goals', 'trackers', 'taskCompletions', 'focusSessions', 'trackerEntries')
   const toast = useToast()
 
   const date = today(settings.dayStartHour)
@@ -103,7 +106,9 @@ export default function GoalsPage() {
         </div>
       }
     >
-      {shown.length === 0 ? (
+      {!loaded ? (
+        <CardGridSkeleton count={4} rows={3} className="grid gap-4 md:grid-cols-2" />
+      ) : shown.length === 0 ? (
         <EmptyState
           filter={filter}
           onCreate={() => {

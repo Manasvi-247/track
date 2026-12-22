@@ -16,7 +16,9 @@ import {
 import dayjs from 'dayjs'
 import {
   AlertTriangle,
+  Copy,
   Download,
+  ExternalLink,
   HardDrive,
   ShieldCheck,
   Upload,
@@ -24,7 +26,8 @@ import {
 import { Page } from '@/components/AppShell'
 import { Avatar } from '@/components/Avatar'
 import { useSettings } from '@/hooks/useData'
-import { repo } from '@/lib/repo'
+import { backendMode, repo } from '@/lib/repo'
+import { CardSkeleton } from '@/components/Skeletons'
 import { useToast } from '@/hooks/useToast'
 import { useTheme } from '@/store/theme'
 import { formatBytes } from '@/lib/attachments'
@@ -43,8 +46,6 @@ import {
   type ImportMode,
 } from '@/domain/backup'
 import { requestPersistence } from '@/lib/db'
-import { seedSampleData, wipeEverything } from '@/lib/seed'
-import { Beaker } from 'lucide-react'
 import type { ThemeMode } from '@/lib/types'
 import {
   getPasswordLogin,
@@ -53,6 +54,12 @@ import {
   type FormState,
   type PasswordLoginInfo,
 } from '@/server/passwordAuth'
+import {
+  createApiToken,
+  listApiTokens,
+  revokeApiToken,
+  type TokenListResult,
+} from '@/server/apiTokenActions'
 
 export default function SettingsPage() {
   const settings = useSettings()
@@ -65,15 +72,28 @@ export default function SettingsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <ProfileCardSection name={settings.displayName} onChange={(v) => patch({ displayName: v })} />
         <PasswordLoginSection />
+        <ApiTokensSection />
+        <AgentGuideSection />
         <RhythmSection settings={settings} patch={patch} />
         <NotificationsSection settings={settings} patch={patch} />
         <RevisionSection settings={settings} patch={patch} />
         <DataSection settings={settings} />
         <StorageSection />
-        <SampleDataSection />
       </div>
     </Page>
   )
+}
+
+/**
+ * Holds the place of an account-only section while the server answers.
+ *
+ * Signed out, those sections render nothing at all, so the placeholder is shown
+ * only on the server backend — a local-only visitor would otherwise watch a
+ * card appear and vanish.
+ */
+function AccountSectionSkeleton() {
+  if (backendMode() !== 'server') return null
+  return <CardSkeleton rows={2} />
 }
 
 function Section({
@@ -169,7 +189,10 @@ function PasswordLoginSection() {
   const [state, save, saving] = useActionState<FormState, FormData>(savePasswordLogin, {})
 
   useEffect(() => {
-    void getPasswordLogin().then(setInfo)
+    // A failed lookup settles to "nothing to show" rather than a skeleton forever.
+    void getPasswordLogin()
+      .then(setInfo)
+      .catch(() => setInfo({ signedIn: false, username: null }))
   }, [state])
 
   // Close the form once a save lands. Keyed on `state` alone — a fresh object
@@ -181,7 +204,8 @@ function PasswordLoginSection() {
     }
   }, [state])
 
-  if (!info?.signedIn) return null
+  if (!info) return <AccountSectionSkeleton />
+  if (!info.signedIn) return null
 
   const remove = async () => {
     setRemoving(true)
@@ -269,6 +293,234 @@ function PasswordLoginSection() {
           </div>
         </form>
       )}
+    </Section>
+  )
+}
+
+/**
+ * Personal API tokens, for scripts and agents that read or write this account
+ * over HTTP. Only shown when signed in — signed out the data lives on this
+ * device and there is no API to call.
+ */
+function ApiTokensSection() {
+  const toast = useToast()
+  const [list, setList] = useState<TokenListResult | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [name, setName] = useState('')
+  const [lifetime, setLifetime] = useState<number | 'never'>(90)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [fresh, setFresh] = useState<string | null>(null)
+
+  const reload = () =>
+    listApiTokens()
+      .then(setList)
+      .catch(() => setList({ signedIn: false, tokens: [] }))
+
+  useEffect(() => {
+    void reload()
+  }, [])
+
+  if (!list) return <AccountSectionSkeleton />
+  if (!list.signedIn) return null
+
+  const create = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await createApiToken(name, lifetime === 'never' ? null : lifetime)
+      if (result.error || !result.token) {
+        setError(result.error ?? 'Could not create the token.')
+        return
+      }
+      setFresh(result.token)
+      setCreating(false)
+      setName('')
+      await reload()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const revoke = async (id: string) => {
+    const result = await revokeApiToken(id)
+    if (result.error) toast.error(result.error)
+    else toast.success('Token revoked')
+    await reload()
+  }
+
+  const copy = async () => {
+    if (!fresh) return
+    try {
+      await navigator.clipboard.writeText(fresh)
+      toast.success('Token copied')
+    } catch {
+      toast.error('Couldn’t copy — select the text and copy it yourself.')
+    }
+  }
+
+  const when = (iso: string | null, empty: string) =>
+    iso ? dayjs(iso).format('D MMM YYYY') : empty
+  const expired = (iso: string | null) => Boolean(iso && dayjs(iso).isBefore(dayjs()))
+
+  return (
+    <Section title="API tokens" tone="pink">
+      <Row
+        label="Personal API tokens"
+        hint="A token acts as this account. Send it as “Authorization: Bearer <token>” to /api/data/… from a script or an AI agent."
+      >
+        {!creating && (
+          <Button shape="round" type="primary" onClick={() => setCreating(true)}>
+            New token
+          </Button>
+        )}
+      </Row>
+
+      {fresh && (
+        <div className="space-y-2 rounded-xl border border-dashed border-[var(--border)] p-3">
+          <p className="text-[12.5px] font-medium">
+            Copy it now — it won’t be shown again.
+          </p>
+          <div className="flex gap-2">
+            <Input readOnly value={fresh} onFocus={(e) => e.target.select()} className="font-mono" />
+            <Button shape="round" onClick={copy}>
+              Copy
+            </Button>
+          </div>
+          <div className="flex justify-end">
+            <Button size="small" type="text" onClick={() => setFresh(null)}>
+              Done
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {creating && (
+        <div className="space-y-2.5">
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onPressEnter={create}
+            placeholder="Name, e.g. Seeding agent"
+            maxLength={60}
+            autoFocus
+          />
+          <Row label="Expires">
+            <Select
+              value={lifetime}
+              onChange={setLifetime}
+              style={{ width: 140 }}
+              options={[
+                { value: 30, label: 'In 30 days' },
+                { value: 90, label: 'In 90 days' },
+                { value: 365, label: 'In 1 year' },
+                { value: 'never', label: 'Never' },
+              ]}
+            />
+          </Row>
+          {error && <p className="text-[12px] text-danger-soft-fg">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <Button
+              shape="round"
+              onClick={() => {
+                setCreating(false)
+                setError(null)
+              }}
+            >
+              Cancel
+            </Button>
+            <Button shape="round" type="primary" loading={busy} disabled={!name.trim()} onClick={create}>
+              Create token
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {list.tokens.length === 0 ? (
+        <p className="text-[12px] text-muted">No tokens yet.</p>
+      ) : (
+        <ul className="divide-y divide-[var(--border)]">
+          {list.tokens.map((t) => (
+            <li key={t.id} className="flex items-center gap-3 py-2">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-medium">{t.name}</div>
+                <div className="mt-0.5 text-[11.5px] leading-snug text-muted">
+                  <span className="font-mono">{t.prefix}…</span> · created {when(t.createdAt, '')} ·{' '}
+                  {t.lastUsedAt ? `last used ${when(t.lastUsedAt, '')}` : 'never used'} ·{' '}
+                  {expired(t.expiresAt)
+                    ? 'expired'
+                    : t.expiresAt
+                      ? `expires ${when(t.expiresAt, '')}`
+                      : 'never expires'}
+                </div>
+              </div>
+              <Popconfirm
+                title="Revoke this token?"
+                description="Anything using it stops working at once."
+                okText="Revoke"
+                okButtonProps={{ danger: true }}
+                onConfirm={() => revoke(t.id)}
+              >
+                <Button size="small" shape="round" danger>
+                  Revoke
+                </Button>
+              </Popconfirm>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  )
+}
+
+/** Where an AI agent learns the data API. Served as a static file from /public. */
+const AGENT_GUIDE_PATH = '/agent-guide.md'
+
+/**
+ * Points at the guide an AI agent needs alongside a token: the endpoints,
+ * every table's fields and the rules that keep worlds, goals and trackers in
+ * step. A link rather than inline text, so the agent can fetch it itself.
+ */
+function AgentGuideSection() {
+  const toast = useToast()
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${AGENT_GUIDE_PATH}`)
+      toast.success('Guide link copied')
+    } catch {
+      toast.error('Couldn’t copy — open the guide and copy its address instead.')
+    }
+  }
+
+  return (
+    <Section title="AI agents" tone="lav">
+      <p className="text-[12.5px] leading-snug text-muted">
+        Create an API token, then give your agent the token and this guide. It explains
+        every table and how to keep worlds, trackers and goals in step.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button shape="round" type="primary" icon={<Copy size={14} />} onClick={copyLink}>
+          Copy guide link
+        </Button>
+        <Button
+          shape="round"
+          icon={<ExternalLink size={14} />}
+          href={AGENT_GUIDE_PATH}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open guide
+        </Button>
+        <Button
+          shape="round"
+          icon={<Download size={14} />}
+          href={AGENT_GUIDE_PATH}
+          download="trackr-agent-guide.md"
+        >
+          Download
+        </Button>
+      </div>
     </Section>
   )
 }
@@ -673,66 +925,6 @@ function StorageSection() {
           </Popconfirm>
         </Row>
       </div>
-    </Section>
-  )
-}
-
-/**
- * Sample data.
- *
- * Kept out of the way at the bottom of Settings, and explicit that it adds to
- * whatever is already there — a demo that silently replaced real work would be
- * a poor trade for a tidier-looking chart.
- */
-function SampleDataSection() {
-  const [busy, setBusy] = useState(false)
-  const toast = useToast()
-
-  return (
-    <Section title="Sample data" tone="pink">
-      <Row
-        label="Fill the app with three months of history"
-        hint="Sessions, tasks, trackers, deadlines, goals and revision items — enough to make every chart meaningful. Added alongside your own data, not instead of it."
-      >
-        <Button
-          icon={<Beaker size={14} />}
-          shape="round"
-          loading={busy}
-          onClick={async () => {
-            setBusy(true)
-            try {
-              const s = await seedSampleData(90)
-              toast.success(
-                `Added ${s.sessions} sessions, ${s.completions} completions and ${s.trackerRows} tracker rows`,
-              )
-            } catch {
-              toast.error('Could not write the sample data')
-            } finally {
-              setBusy(false)
-            }
-          }}
-        >
-          Load sample data
-        </Button>
-      </Row>
-
-      <Row label="Start clean" hint="Clears every table, including anything you added yourself.">
-        <Popconfirm
-          title="Erase everything?"
-          description="Export first if any of it matters."
-          okText="Erase"
-          okButtonProps={{ danger: true }}
-          onConfirm={async () => {
-            await wipeEverything()
-            toast.success('Cleared — reloading')
-            window.setTimeout(() => window.location.reload(), 700)
-          }}
-        >
-          <Button danger shape="round">
-            Clear all data
-          </Button>
-        </Popconfirm>
-      </Row>
     </Section>
   )
 }

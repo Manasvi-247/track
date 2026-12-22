@@ -25,7 +25,8 @@ import {
 } from 'lucide-react'
 import { Page } from '@/components/AppShell'
 import { Markdown } from '@/components/library/Markdown'
-import { useNotes, useResources, useSettings } from '@/hooks/useData'
+import { useNotes, useResources, useSettings, useTablesLoaded } from '@/hooks/useData'
+import { CardGridSkeleton } from '@/components/Skeletons'
 import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
 import { addRevisionItem } from '@/domain/revisionActions'
@@ -72,6 +73,7 @@ export default function LibraryPage() {
   const settings = useSettings()
   const resources = useResources()
   const notes = useNotes()
+  const loaded = useTablesLoaded('resources', 'notes')
 
   const [tab, setTab] = useState<Tab>('resources')
   const [search, setSearch] = useState('')
@@ -184,7 +186,9 @@ export default function LibraryPage() {
         </div>
       )}
 
-      {tab === 'resources' ? (
+      {!loaded ? (
+        <CardGridSkeleton count={6} rows={2} className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" />
+      ) : tab === 'resources' ? (
         shownResources.length === 0 ? (
           <EmptyState
             icon={<BookOpen size={26} />}

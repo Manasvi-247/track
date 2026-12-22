@@ -1,4 +1,5 @@
-import { currentUserId, failed, unauthorised } from '@/server/session'
+import { failed, unauthorised } from '@/server/session'
+import { requestUserId } from '@/server/apiTokens'
 import { DATA_TABLES, coerceRow, db, isDataTable, ownedRow } from '@/server/tables'
 
 type Params = { params: Promise<{ table: string; id: string }> }
@@ -8,7 +9,7 @@ export async function PATCH(request: Request, { params }: Params) {
   const { table, id } = await params
   if (!isDataTable(table)) return Response.json({ error: 'Unknown table' }, { status: 404 })
 
-  const userId = await currentUserId()
+  const userId = await requestUserId(request)
   if (!userId) return unauthorised()
 
   const patch = coerceRow(table, (await request.json()) as Record<string, unknown>, userId)
@@ -42,7 +43,7 @@ export async function DELETE(request: Request, { params }: Params) {
   const { table, id } = await params
   if (!isDataTable(table)) return Response.json({ error: 'Unknown table' }, { status: 404 })
 
-  const userId = await currentUserId()
+  const userId = await requestUserId(request)
   if (!userId) return unauthorised()
 
   const t = DATA_TABLES[table]

@@ -22,6 +22,12 @@ const cache = new Map<string, readonly Row[]>()
 const listeners = new Map<string, Set<() => void>>()
 const inflight = new Map<string, Promise<void>>()
 const loaded = new Set<string>()
+/**
+ * Tables whose first fetch has finished, successfully or not. Kept apart from
+ * `loaded` because a failed fetch must stay retryable, yet the screen still
+ * needs to stop showing a skeleton and say something.
+ */
+const settled = new Set<string>()
 
 function emit(table: string) {
   listeners.get(table)?.forEach((fn) => fn())
@@ -48,9 +54,15 @@ export function hasLoaded(table: string): boolean {
   return loaded.has(table)
 }
 
+/** True once the table has been fetched, or its fetch has given up. */
+export function hasSettled(table: string): boolean {
+  return settled.has(table)
+}
+
 export function setRows(table: string, rows: Row[]) {
   cache.set(table, rows)
   loaded.add(table)
+  settled.add(table)
   emit(table)
 }
 
@@ -69,6 +81,10 @@ export function ensureLoaded(table: string): Promise<void> {
       // Leave the table unloaded so a later render can retry rather than
       // pinning an empty list that looks like real, empty data.
       console.error(error)
+      if (!settled.has(table)) {
+        settled.add(table)
+        emit(table)
+      }
     })
     .finally(() => {
       inflight.delete(table)
@@ -90,6 +106,7 @@ export function clearAll() {
   const tables = [...cache.keys()]
   cache.clear()
   loaded.clear()
+  settled.clear()
   inflight.clear()
   tables.forEach(emit)
 }

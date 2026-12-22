@@ -6,7 +6,8 @@ import { CheckCircle2, ExternalLink, Plus, RotateCcw, Trash2 } from 'lucide-reac
 import { Page } from '@/components/AppShell'
 import { ReviewCard } from '@/components/revision/ReviewCard'
 import { CelebrateFigure, RevisionFigure } from '@/components/figures/Figures'
-import { useRevisionItems, useSettings } from '@/hooks/useData'
+import { useRevisionItems, useSettings, useTablesLoaded } from '@/hooks/useData'
+import { CardSkeleton, ListSkeleton } from '@/components/Skeletons'
 import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
 import { dueCount, dueQueue } from '@/domain/revision'
@@ -26,6 +27,7 @@ type Tab = 'review' | 'all'
 export default function RevisionPage() {
   const settings = useSettings()
   const items = useRevisionItems()
+  const loaded = useTablesLoaded('revisionItems')
   const toast = useToast()
 
   const date = today(settings.dayStartHour)
@@ -72,7 +74,16 @@ export default function RevisionPage() {
         />
       }
     >
-      {tab === 'review' ? (
+      {!loaded ? (
+        tab === 'review' ? (
+          <div className="grid gap-4 lg:grid-cols-[1fr_280px]" aria-busy aria-label="Loading">
+            <CardSkeleton rows={5} height={260} />
+            <CardSkeleton rows={4} />
+          </div>
+        ) : (
+          <ListSkeleton rows={6} header={false} />
+        )
+      ) : tab === 'review' ? (
         <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
           <div>
             {current ? (

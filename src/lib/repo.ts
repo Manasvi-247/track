@@ -88,6 +88,7 @@ export const repo = {
   notes: dispatch('notes'),
   dayMarks: dispatch('dayMarks'),
   notices: dispatch('notices'),
+  worlds: dispatch('worlds'),
   xpEvents: dispatch('xpEvents'),
   badges: dispatch('badges'),
   settings,

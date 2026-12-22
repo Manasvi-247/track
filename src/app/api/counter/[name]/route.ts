@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
-import { currentUserId, unauthorised } from '@/server/session'
+import { unauthorised } from '@/server/session'
+import { requestUserId } from '@/server/apiTokens'
 import { db, schema } from '@/server/db'
 
 /** Only the counters the app actually keeps, so this cannot be used as scratch storage. */
@@ -12,11 +13,11 @@ const ALLOWED = new Set(['taskRef'])
  * number — `task_ref_per_user` would reject the second one anyway, but the
  * user would see the failure rather than a retry.
  */
-export async function POST(_request: Request, { params }: { params: Promise<{ name: string }> }) {
+export async function POST(request: Request, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params
   if (!ALLOWED.has(name)) return Response.json({ error: 'Unknown counter' }, { status: 404 })
 
-  const userId = await currentUserId()
+  const userId = await requestUserId(request)
   if (!userId) return unauthorised()
 
   const [row] = await db
@@ -43,7 +44,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ name
   const { name } = await params
   if (!ALLOWED.has(name)) return Response.json({ error: 'Unknown counter' }, { status: 404 })
 
-  const userId = await currentUserId()
+  const userId = await requestUserId(request)
   if (!userId) return unauthorised()
 
   const { value } = (await request.json()) as { value?: number }

@@ -32,7 +32,9 @@ import {
   useTasks,
   useTrackerEntries,
   useXpEvents,
+  useTablesLoaded,
 } from '@/hooks/useData'
+import { CardSkeleton } from '@/components/Skeletons'
 import { useBadgeAwards } from '@/hooks/useBadgeAwards'
 import {
   completionsByCategory,
@@ -101,6 +103,18 @@ export default function InsightsPage() {
   const badges = useBadges()
   const revisionItems = useRevisionItems()
   const trackerEntries = useTrackerEntries()
+  const loaded = useTablesLoaded(
+    'focusSessions',
+    'taskCompletions',
+    'distractions',
+    'tasks',
+    'taskCategories',
+    'dayMarks',
+    'xpEvents',
+    'badges',
+    'revisionItems',
+    'trackerEntries',
+  )
 
   const [range, setRange] = useState<RangeKey>('30d')
   const date = today(settings.dayStartHour)
@@ -152,7 +166,9 @@ export default function InsightsPage() {
     [sessions, completions, trackerEntries, revisionItems, activity, streak.current, streak.longest, totalFocusMinutes],
   )
   const earnedKeys = badges.map((b) => b.key)
-  useBadgeAwards(badgeCtx, earnedKeys, sessions.length + completions.length > 0)
+  // Held until every table is in: judged against half-loaded data, a badge
+  // already earned looks unearned and would be granted a second time.
+  useBadgeAwards(badgeCtx, earnedKeys, loaded && sessions.length + completions.length > 0)
 
   const nothingYet = stats.totalMinutes === 0 && stats.totalCompletions === 0
 
@@ -168,7 +184,20 @@ export default function InsightsPage() {
         />
       }
     >
-      {nothingYet ? (
+      {!loaded ? (
+        <div className="space-y-4" aria-busy aria-label="Loading">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => (
+              <CardSkeleton key={i} rows={1} />
+            ))}
+          </div>
+          <CardSkeleton rows={6} height={280} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <CardSkeleton rows={4} />
+            <CardSkeleton rows={4} />
+          </div>
+        </div>
+      ) : nothingYet ? (
         <div className="card flex flex-col items-center gap-3 py-16 text-center" data-tone="blue">
           <CelebrateFigure size={104} />
           <p className="text-[15px] font-medium">Nothing logged in this window</p>

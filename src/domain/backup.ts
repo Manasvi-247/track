@@ -27,6 +27,7 @@ export const BACKUP_TABLES = [
   'notes',
   'dayMarks',
   'notices',
+  'worlds',
   'xpEvents',
   'badges',
 ] as const

@@ -36,7 +36,9 @@ import {
   useTaskCompletions,
   useTasks,
   useTrackerEntries,
+  useWorlds,
   useXpEvents,
+  useTablesLoaded,
 } from '@/hooks/useData'
 import { useTimer } from '@/store/timer'
 import { formatClock, formatMinutes, instantToISODate, prettyDate, today } from '@/lib/date'
@@ -51,6 +53,8 @@ import { DAY_MARK_LABELS, type Priority, type TaskCategory } from '@/lib/types'
 import { NoticeStrip } from '@/components/NoticeStrip'
 import { DeadlinesCard } from '@/components/dashboard/DeadlinesCard'
 import { WeekCard } from '@/components/dashboard/WeekCard'
+import { WorldCards } from '@/components/dashboard/WorldCard'
+import { CardSkeleton, ListSkeleton, SkeletonLine } from '@/components/Skeletons'
 
 /**
  * Home.
@@ -70,10 +74,26 @@ export default function DashboardPage() {
   const dayMarks = useDayMarks()
   const xpEvents = useXpEvents()
   const trackerEntries = useTrackerEntries()
+  const worlds = useWorlds()
   const badges = useBadges()
   const distractions = useDistractions()
   const categories = useTaskCategories()
   const catMap = useMemo(() => categoryMap(categories), [categories])
+  const worldsLoaded = useTablesLoaded('worlds', 'trackerEntries')
+  const loaded = useTablesLoaded(
+    'tasks',
+    'taskCompletions',
+    'taskCategories',
+    'focusSessions',
+    'goals',
+    'notices',
+    'revisionItems',
+    'dayMarks',
+    'xpEvents',
+    'trackerEntries',
+    'badges',
+    'distractions',
+  )
 
   const date = today(settings.dayStartHour)
   const dayTasks = useMemo(
@@ -138,150 +158,175 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <NoticeStrip notices={notices} today={date} />
+      {loaded && <NoticeStrip notices={notices} today={date} />}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <ProfileCard
-          name={settings.displayName}
-          level={level}
-          streak={streak.current}
-          longest={streak.longest}
-          badgeKeys={badges.map((b) => b.key)}
-          focusToday={formatMinutes(todayMinutes)}
-        />
+      <WorldCards worlds={worlds} entries={trackerEntries} date={date} loading={!worldsLoaded} />
 
-        <TimerCard minutes={todayMinutes} sessions={sessionsToday} />
+      {!loaded ? (
+        <DashboardSkeleton />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <ProfileCard
+            name={settings.displayName}
+            level={level}
+            streak={streak.current}
+            longest={streak.longest}
+            badgeKeys={badges.map((b) => b.key)}
+            focusToday={formatMinutes(todayMinutes)}
+          />
 
-        <DeadlinesCard notices={notices} today={date} />
+          <TimerCard minutes={todayMinutes} sessions={sessionsToday} />
 
-        <div className="card p-4 lg:col-span-2" data-tone="pink">
-          <div className="card-label mb-2 flex items-center gap-2">
-            Today
-            <span className="flex-1" />
-            <span className="chip bg-primary-soft text-primary-soft-fg">
-              {done} of {dayTasks.length || 0} done
-            </span>
+          <DeadlinesCard notices={notices} today={date} />
+
+          <div className="card p-4 lg:col-span-2" data-tone="pink">
+            <div className="card-label mb-2 flex items-center gap-2">
+              Today
+              <span className="flex-1" />
+              <span className="chip bg-primary-soft text-primary-soft-fg">
+                {done} of {dayTasks.length || 0} done
+              </span>
+            </div>
+
+            {dayTasks.length === 0 ? (
+              <QuickAddEmpty date={date} categories={categories} />
+            ) : (
+              <>
+                <div className="-mx-1">
+                  {dayTasks.map((entry) => (
+                    <TaskRow
+                      key={entry.task.id}
+                      entry={entry}
+                      date={date}
+                      categories={catMap}
+                    />
+                  ))}
+                </div>
+                <QuickAdd date={date} categories={categories} compact />
+              </>
+            )}
           </div>
 
-          {dayTasks.length === 0 ? (
-            <QuickAddEmpty date={date} categories={categories} />
-          ) : (
-            <>
-              <div className="-mx-1">
-                {dayTasks.map((entry) => (
-                  <TaskRow
-                    key={entry.task.id}
-                    entry={entry}
-                    date={date}
-                    categories={catMap}
-                  />
-                ))}
-              </div>
-              <QuickAdd date={date} categories={categories} compact />
-            </>
-          )}
-        </div>
+          <RevisionCard due={revisionDue} intervals={settings.revisionIntervals} />
 
-        <RevisionCard due={revisionDue} intervals={settings.revisionIntervals} />
-
-        <div className="card p-4 lg:col-span-2" data-tone="green">
-          <div className="card-label mb-3 flex items-center gap-2">
-            <Flame size={13} /> Streak
-            <span className="flex-1" />
-            <span className="chip bg-success-soft text-success-soft-fg">
-              {streak.current} day{streak.current === 1 ? '' : 's'} · best {streak.longest}
-            </span>
+          <div className="card p-4 lg:col-span-2" data-tone="green">
+            <div className="card-label mb-3 flex items-center gap-2">
+              <Flame size={13} /> Streak
+              <span className="flex-1" />
+              <span className="chip bg-success-soft text-success-soft-fg">
+                {streak.current} day{streak.current === 1 ? '' : 's'} · best {streak.longest}
+              </span>
+            </div>
+            <StreakHeatmap
+              activity={activity}
+              excused={excused}
+              streakMinMinutes={settings.streakMinMinutes}
+              dayStartHour={settings.dayStartHour}
+            />
+            {streak.excusedInStreak > 0 && (
+              <p className="mt-2 text-[11.5px] text-muted">
+                {streak.excusedInStreak} excused day{streak.excusedInStreak === 1 ? '' : 's'} stepped
+                over in the current run.
+              </p>
+            )}
           </div>
-          <StreakHeatmap
+
+          <WeekCard
             activity={activity}
-            excused={excused}
-            streakMinMinutes={settings.streakMinMinutes}
+            distractions={distractions}
+            today={date}
             dayStartHour={settings.dayStartHour}
           />
-          {streak.excusedInStreak > 0 && (
-            <p className="mt-2 text-[11.5px] text-muted">
-              {streak.excusedInStreak} excused day{streak.excusedInStreak === 1 ? '' : 's'} stepped
-              over in the current run.
-            </p>
-          )}
-        </div>
 
-        <WeekCard
-          activity={activity}
-          distractions={distractions}
-          today={date}
-          dayStartHour={settings.dayStartHour}
-        />
-
-        <div className="card p-4 lg:col-span-3" data-tone="yellow">
-          <div className="card-label mb-3 flex items-center gap-2">
-            Goals
-            <span className="flex-1" />
-            <Link href="/app/goals" className="text-[11px] font-medium text-primary-soft-fg hover:underline">
-              All goals →
-            </Link>
-          </div>
-
-          {activeGoals.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <GoalFigure size={104} />
-              <p className="max-w-[42ch] text-[13px] text-muted">
-                No active goals yet. Set one and the dashboard will tell you honestly whether
-                you're on pace.
-              </p>
-              <Link href="/app/goals">
-                <Button type="primary" size="small" shape="round">
-                  Create a goal
-                </Button>
+          <div className="card p-4 lg:col-span-3" data-tone="yellow">
+            <div className="card-label mb-3 flex items-center gap-2">
+              Goals
+              <span className="flex-1" />
+              <Link href="/app/goals" className="text-[11px] font-medium text-primary-soft-fg hover:underline">
+                All goals →
               </Link>
             </div>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-3">
-              {activeGoals.map((g) => {
-                const p = computeGoalProgress(g, goalCtx, date)
-                return (
-                  <div key={g.id}>
-                    <div className="mb-1.5 flex items-baseline gap-2 text-[12.5px]">
-                      <b className="truncate font-semibold">{g.title}</b>
-                      <span className="flex-1" />
-                      <span className="tnum text-muted">
-                        {p.value} / {p.target}
-                      </span>
-                    </div>
-                    <Progress
-                      percent={Math.round(p.ratio * 100)}
-                      showInfo={false}
-                      size="small"
-                      strokeColor={
-                        p.pace === 'behind'
-                          ? 'var(--warn)'
-                          : p.pace === 'done'
-                            ? 'var(--success)'
-                            : 'var(--primary)'
-                      }
-                    />
-                    <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
-                      <span
-                        className={`chip ${
+
+            {activeGoals.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 py-6 text-center">
+                <GoalFigure size={104} />
+                <p className="max-w-[42ch] text-[13px] text-muted">
+                  No active goals yet. Set one and the dashboard will tell you honestly whether
+                  you're on pace.
+                </p>
+                <Link href="/app/goals">
+                  <Button type="primary" size="small" shape="round">
+                    Create a goal
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-3">
+                {activeGoals.map((g) => {
+                  const p = computeGoalProgress(g, goalCtx, date)
+                  return (
+                    <div key={g.id}>
+                      <div className="mb-1.5 flex items-baseline gap-2 text-[12.5px]">
+                        <b className="truncate font-semibold">{g.title}</b>
+                        <span className="flex-1" />
+                        <span className="tnum text-muted">
+                          {p.value} / {p.target}
+                        </span>
+                      </div>
+                      <Progress
+                        percent={Math.round(p.ratio * 100)}
+                        showInfo={false}
+                        size="small"
+                        strokeColor={
                           p.pace === 'behind'
-                            ? 'bg-warn-soft text-warn-soft-fg'
+                            ? 'var(--warn)'
                             : p.pace === 'done'
-                              ? 'bg-success-soft text-success-soft-fg'
-                              : 'bg-success-soft text-success-soft-fg'
-                        }`}
-                      >
-                        {PACE_LABEL[p.pace]}
-                      </span>
-                      {p.daysLeft} day{p.daysLeft === 1 ? '' : 's'} left
+                              ? 'var(--success)'
+                              : 'var(--primary)'
+                        }
+                      />
+                      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
+                        <span
+                          className={`chip ${
+                            p.pace === 'behind'
+                              ? 'bg-warn-soft text-warn-soft-fg'
+                              : p.pace === 'done'
+                                ? 'bg-success-soft text-success-soft-fg'
+                                : 'bg-success-soft text-success-soft-fg'
+                          }`}
+                        >
+                          {PACE_LABEL[p.pace]}
+                        </span>
+                        {p.daysLeft} day{p.daysLeft === 1 ? '' : 's'} left
+                      </div>
                     </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
+                  )
+                })}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </Page>
+  )
+}
+
+/** The dashboard grid's shape, card for card, while its tables load. */
+function DashboardSkeleton() {
+  return (
+    <div className="grid gap-4 lg:grid-cols-3" aria-busy aria-label="Loading">
+      <CardSkeleton avatar rows={3} />
+      <CardSkeleton rows={2} />
+      <CardSkeleton rows={3} />
+      <ListSkeleton rows={4} className="lg:col-span-2" />
+      <CardSkeleton rows={2} />
+      <div className="card p-4 lg:col-span-2" aria-hidden>
+        <SkeletonLine width={120} height={14} className="mb-4" />
+        <SkeletonLine width="100%" height={96} />
+      </div>
+      <CardSkeleton rows={3} />
+      <CardSkeleton rows={2} className="lg:col-span-3" />
+    </div>
   )
 }
 
