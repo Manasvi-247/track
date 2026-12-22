@@ -85,7 +85,21 @@ export async function POST(request: Request, { params }: Params) {
     let skipped = 0
 
     await db.transaction(async (tx) => {
+      // Fast path: most batches are brand-new rows (an import, a world's
+      // problems), so insert them all in one statement. `DO NOTHING` with no
+      // target skips a row that clashes on *any* unique index, so only those
+      // rows fall through to the careful per-row upsert below — the outcome is
+      // the same, at one round trip instead of three per row.
+      const fresh = (await tx
+        .insert(t)
+        .values(rows as never)
+        .onConflictDoNothing()
+        .returning({ id: t.id })) as { id: string }[]
+      inserted += fresh.length
+      const done = new Set(fresh.map((r) => r.id))
+
       for (const row of rows) {
+        if (done.has(row.id as string)) continue
         try {
           const written = await tx.transaction(async (savepoint) =>
             savepoint

@@ -151,6 +151,9 @@ Only change settings when asked to.
 Every task needs a `ref` like `TRK-42`, unique per account.
 
 - `POST` → `{"value": n}`: reserves the next number; use `TRK-<n>`.
+- `POST {"count": k}` → `{"value": n, "first": f}`: reserves `k` numbers at
+  once (`TRK-<f>` … `TRK-<n>`). Use this when creating many tasks, then send
+  them in one `POST /api/data/tasks` — far faster than one request per task.
 - `PUT {"value": n}` → raises the counter to at least `n` (never lowers it).
   If you invent your own `TRK-<n>` refs, `PUT` the highest `n` afterwards.
 

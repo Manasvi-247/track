@@ -20,16 +20,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ nam
   const userId = await requestUserId(request)
   if (!userId) return unauthorised()
 
+  // `{"count": n}` reserves n values at once (a world's 52 day tasks), so a
+  // batch costs one request instead of one per task. `value` is the last of
+  // them; the batch is `value - count + 1` … `value`.
+  const body = (await request.json().catch(() => ({}))) as { count?: unknown }
+  const count = Math.min(1000, Math.max(1, Math.floor(Number(body.count) || 1)))
+
   const [row] = await db
     .insert(schema.counters)
-    .values({ userId, name, value: 1 })
+    .values({ userId, name, value: count })
     .onConflictDoUpdate({
       target: [schema.counters.userId, schema.counters.name],
-      set: { value: sql`${schema.counters.value} + 1` },
+      set: { value: sql`${schema.counters.value} + ${count}` },
     })
     .returning({ value: schema.counters.value })
 
-  return Response.json({ value: row.value })
+  return Response.json({ value: row.value, first: row.value - count + 1 })
 }
 
 /**
