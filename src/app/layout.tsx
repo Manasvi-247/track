@@ -8,9 +8,9 @@ import 'lenis/dist/lenis.css'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Trackr — plan it, track it, actually do it',
+  title: 'Trackr: plan it, track it, actually do it',
   description:
-    'A local-first study and schedule tracker. Tasks, focus timer, trackers, deadlines and streaks. Your data never leaves your device.',
+    'A study and schedule tracker. Tasks, a focus timer, trackers, deadlines and streaks in one calm place, synced to your account.',
 }
 
 export const viewport: Viewport = {

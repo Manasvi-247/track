@@ -57,8 +57,8 @@ export function Hero() {
         className="animate-rise mx-auto mt-6 max-w-[54ch] text-[15px] leading-relaxed text-muted md:text-[17px]"
         style={{ animationDelay: '.16s' }}
       >
-        Tasks, a focus timer, LeetCode-style trackers, deadlines and streaks — one calm place
-        that works offline and keeps every byte on your own machine.
+        Tasks, a focus timer, LeetCode-style trackers, deadlines and streaks. One calm place
+        for all of it, synced to your account.
       </p>
 
       <div
@@ -76,14 +76,6 @@ export function Hero() {
           </Button>
         </a>
       </div>
-
-      <p
-        className="animate-rise mt-6 flex items-center justify-center gap-2 text-[12.5px] text-muted"
-        style={{ animationDelay: '.32s' }}
-      >
-        <span className="h-2 w-2 rounded-full bg-success" />
-        No signup, no account, no cloud — your data never leaves your device
-      </p>
     </header>
   )
 }

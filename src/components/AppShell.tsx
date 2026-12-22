@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -54,15 +55,50 @@ const linkClass = (active: boolean) =>
       : 'text-muted hover:bg-surface-2 hover:text-foreground'
   }`
 
+/**
+ * Trackr's mark: a 3×3 grid of days filled in like a streak, the done days
+ * rising to the latest. The same drawing is the favicon (`src/app/icon.svg`),
+ * so the tab and the sidebar match.
+ */
+const STREAK_DONE = [[0, 2], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]] as const
+const STREAK_TODO = [[0, 0], [0, 1], [1, 0]] as const
+
+export function LogoMark({ size = 20 }: { size?: number }) {
+  // One id per copy: the sidebar and the mobile header both draw the mark, and
+  // a gradient referenced from a hidden copy would render as nothing.
+  const gradient = `trackr-mark-${useId().replace(/:/g, '')}`
+  const cell = ([c, r]: readonly [number, number], faint: boolean) => (
+    <rect
+      key={`${c}${r}`}
+      x={12 + c * 14}
+      y={12 + r * 14}
+      width="12"
+      height="12"
+      rx="3.5"
+      fill="#14263a"
+      opacity={faint ? 0.18 : 1}
+    />
+  )
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className="shrink-0">
+      <defs>
+        <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="var(--primary)" />
+          <stop offset="0.5" stopColor="var(--pink)" />
+          <stop offset="1" stopColor="var(--warn)" />
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="16" fill={`url(#${gradient})`} />
+      {STREAK_TODO.map((p) => cell(p, true))}
+      {STREAK_DONE.map((p) => cell(p, false))}
+    </svg>
+  )
+}
+
 export function Logo({ withWordmark = true }: { withWordmark?: boolean }) {
   return (
     <span className="flex items-center gap-2 font-bold tracking-[-0.01em]">
-      <span
-        className="inline-block h-5 w-5 rounded-md"
-        style={{
-          background: 'linear-gradient(135deg, var(--primary), var(--pink) 50%, var(--warn))',
-        }}
-      />
+      <LogoMark />
       {withWordmark && <span className="text-[15px]">Trackr</span>}
     </span>
   )

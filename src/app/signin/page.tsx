@@ -5,7 +5,7 @@ import { Logo } from '@/components/AppShell'
 import { GoogleButton } from './GoogleButton'
 import { PasswordForm } from './PasswordForm'
 
-export const metadata = { title: 'Sign in — Trackr' }
+export const metadata = { title: 'Sign in · Trackr' }
 
 /**
  * Sign-in.
@@ -59,7 +59,7 @@ export default async function SignInPage({
                 <GoogleButton />
               </form>
               <p className="mt-6 border-t border-border pt-4 text-[11.5px] leading-relaxed text-muted">
-                Trackr only ever asks Google for your name, email and avatar — enough to know
+                Trackr only ever asks Google for your name, email and avatar: enough to know
                 whose data is whose, and nothing more.
               </p>
             </>

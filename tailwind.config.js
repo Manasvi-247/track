@@ -1,45 +1,53 @@
+/**
+ * Theme colours are CSS variables holding hex values, which Tailwind cannot
+ * fade on its own — so `bg-surface/80` used to produce no colour at all. Mixing
+ * with transparent by `<alpha-value>` makes opacity modifiers work, and is the
+ * plain colour when there is no modifier.
+ */
+const withAlpha = (name) => `color-mix(in srgb, var(${name}) calc(<alpha-value> * 100%), transparent)`
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        background: 'var(--bg)',
-        surface: 'var(--surface)',
-        'surface-2': 'var(--surface-2)',
-        foreground: 'var(--text)',
-        muted: 'var(--muted)',
-        border: 'var(--border)',
+        background: withAlpha('--bg'),
+        surface: withAlpha('--surface'),
+        'surface-2': withAlpha('--surface-2'),
+        foreground: withAlpha('--text'),
+        muted: withAlpha('--muted'),
+        border: withAlpha('--border'),
 
-        primary: 'var(--primary)',
-        'primary-fg': 'var(--primary-fg)',
-        'primary-soft': 'var(--primary-soft)',
-        'primary-soft-fg': 'var(--primary-soft-fg)',
+        primary: withAlpha('--primary'),
+        'primary-fg': withAlpha('--primary-fg'),
+        'primary-soft': withAlpha('--primary-soft'),
+        'primary-soft-fg': withAlpha('--primary-soft-fg'),
 
-        success: 'var(--success)',
-        'success-fg': 'var(--success-fg)',
-        'success-soft': 'var(--success-soft)',
-        'success-soft-fg': 'var(--success-soft-fg)',
+        success: withAlpha('--success'),
+        'success-fg': withAlpha('--success-fg'),
+        'success-soft': withAlpha('--success-soft'),
+        'success-soft-fg': withAlpha('--success-soft-fg'),
 
-        info: 'var(--info)',
-        'info-fg': 'var(--info-fg)',
-        'info-soft': 'var(--info-soft)',
-        'info-soft-fg': 'var(--info-soft-fg)',
+        info: withAlpha('--info'),
+        'info-fg': withAlpha('--info-fg'),
+        'info-soft': withAlpha('--info-soft'),
+        'info-soft-fg': withAlpha('--info-soft-fg'),
 
-        warn: 'var(--warn)',
-        'warn-fg': 'var(--warn-fg)',
-        'warn-soft': 'var(--warn-soft)',
-        'warn-soft-fg': 'var(--warn-soft-fg)',
+        warn: withAlpha('--warn'),
+        'warn-fg': withAlpha('--warn-fg'),
+        'warn-soft': withAlpha('--warn-soft'),
+        'warn-soft-fg': withAlpha('--warn-soft-fg'),
 
-        pink: 'var(--pink)',
-        'pink-fg': 'var(--pink-fg)',
-        'pink-soft': 'var(--pink-soft)',
-        'pink-soft-fg': 'var(--pink-soft-fg)',
+        pink: withAlpha('--pink'),
+        'pink-fg': withAlpha('--pink-fg'),
+        'pink-soft': withAlpha('--pink-soft'),
+        'pink-soft-fg': withAlpha('--pink-soft-fg'),
 
-        danger: 'var(--danger)',
-        'danger-fg': 'var(--danger-fg)',
-        'danger-soft': 'var(--danger-soft)',
-        'danger-soft-fg': 'var(--danger-soft-fg)',
+        danger: withAlpha('--danger'),
+        'danger-fg': withAlpha('--danger-fg'),
+        'danger-soft': withAlpha('--danger-soft'),
+        'danger-soft-fg': withAlpha('--danger-soft-fg'),
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
@@ -67,6 +75,12 @@ export default {
           to: { opacity: '0', transform: 'translateY(-22px)' },
         },
         softPulse: { '0%,100%': { opacity: '1' }, '50%': { opacity: '.35' } },
+        // Slow up-and-down drift for the landing's floating app pieces; keeps
+        // each piece's own tilt (--tilt) while it moves.
+        bob: {
+          '0%,100%': { transform: 'translateY(0) rotate(var(--tilt, 0deg))' },
+          '50%': { transform: 'translateY(-10px) rotate(var(--tilt, 0deg))' },
+        },
         pop: {
           '0%': { transform: 'scale(.8)' },
           '60%': { transform: 'scale(1.08)' },
@@ -82,6 +96,7 @@ export default {
         floatUp: 'floatUp .9s ease-out forwards',
         softPulse: 'softPulse 1.6s ease-in-out infinite',
         pop: 'pop .25s ease-out',
+        bob: 'bob 6s ease-in-out infinite',
       },
     },
   },
