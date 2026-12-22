@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button, Checkbox, DatePicker, Input, InputNumber, Popconfirm, Select, Tooltip } from 'antd'
 import dayjs from 'dayjs'
 import { ExternalLink, Plus, RotateCcw, Trash2 } from 'lucide-react'
@@ -10,7 +10,7 @@ import { awardXp } from '@/lib/awards'
 import { XP_TRACKER_ENTRY } from '@/domain/xp'
 import { coerceValue, emptyValue } from '@/domain/trackers'
 import { addDaysISO, today } from '@/lib/date'
-import type { CellValue, Tracker, TrackerColumn, TrackerEntry } from '@/lib/types'
+import type { CellValue, ISODate, Tracker, TrackerColumn, TrackerEntry } from '@/lib/types'
 
 /**
  * The spreadsheet.
@@ -24,10 +24,15 @@ export function TrackerGrid({
   tracker,
   entries,
   onRevise,
+  rowDate,
+  emptyMessage,
 }: {
   tracker: Tracker
   entries: TrackerEntry[]
   onRevise: (entry: TrackerEntry) => void
+  /** The date new rows get; set while the table is filtered to one day. */
+  rowDate?: ISODate
+  emptyMessage?: ReactNode
 }) {
   const toast = useToast()
   const [adding, setAdding] = useState(false)
@@ -40,7 +45,7 @@ export function TrackerGrid({
     try {
       const values: Record<string, CellValue> = {}
       for (const c of tracker.columns) values[c.id] = emptyValue(c.kind)
-      await repo.trackerEntries.create({ trackerId: tracker.id, date: today(), values })
+      await repo.trackerEntries.create({ trackerId: tracker.id, date: rowDate ?? today(), values })
       await awardXp('tracker-entry', XP_TRACKER_ENTRY)
     } finally {
       setAdding(false)
@@ -134,7 +139,7 @@ export function TrackerGrid({
                   colSpan={tracker.columns.length + 2}
                   className="!px-3 !py-10 text-center text-[13px] text-muted"
                 >
-                  No rows yet. Add one and start filling it in.
+                  {emptyMessage ?? 'No rows yet. Add one and start filling it in.'}
                 </td>
               </tr>
             )}
@@ -152,21 +157,24 @@ export function TrackerGrid({
         >
           Add row
         </Button>
-        <Button
-          size="small"
-          type="text"
-          onClick={async () => {
-            const values: Record<string, CellValue> = {}
-            for (const c of tracker.columns) values[c.id] = emptyValue(c.kind)
-            await repo.trackerEntries.create({
-              trackerId: tracker.id,
-              date: addDaysISO(today(), -1),
-              values,
-            })
-          }}
-        >
-          + yesterday
-        </Button>
+        {/* Filtered to one day, rows land on that day, so "yesterday" means nothing. */}
+        {!rowDate && (
+          <Button
+            size="small"
+            type="text"
+            onClick={async () => {
+              const values: Record<string, CellValue> = {}
+              for (const c of tracker.columns) values[c.id] = emptyValue(c.kind)
+              await repo.trackerEntries.create({
+                trackerId: tracker.id,
+                date: addDaysISO(today(), -1),
+                values,
+              })
+            }}
+          >
+            + yesterday
+          </Button>
+        )}
         <span className="flex-1" />
         <span className="text-[11.5px] text-muted">
           {rows.length} {rows.length === 1 ? 'row' : 'rows'}
