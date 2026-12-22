@@ -27,7 +27,7 @@ import { repo } from '@/lib/repo'
 import { TONE_VAR } from '@/domain/categories'
 import { dayProgress, summarise, type DayProgress, type WorldSummary } from '@/domain/worlds'
 import { deleteWorld } from '@/domain/worldActions'
-import { createDayTask, worldCategory } from '@/domain/worldTasks'
+import { createDayTasks, worldCategory } from '@/domain/worldTasks'
 import { addDaysISO, daysBetween, fromISODate, today } from '@/lib/date'
 import type { ISODate, RevisionItem, World } from '@/lib/types'
 
@@ -66,13 +66,15 @@ export default function WorldPage() {
     try {
       const category = worldCategory(world, tasks, categories)
       const counts = new Map(days.map((d) => [d.day.id, d.total]))
-      const next = [...world.days]
-      let added = 0
-      for (const [i, day] of next.entries()) {
-        if (day.taskId) continue
-        next[i] = { ...day, taskId: await createDayTask(world, day, counts.get(day.id) ?? 0, category) }
-        added++
-      }
+      const missing = world.days.filter((d) => !d.taskId)
+      const ids = await createDayTasks(
+        world,
+        missing.map((day) => ({ day, problems: counts.get(day.id) ?? 0 })),
+        category,
+      )
+      const byDay = new Map(missing.map((d, i) => [d.id, ids[i]]))
+      const next = world.days.map((d) => (byDay.has(d.id) ? { ...d, taskId: byDay.get(d.id) } : d))
+      const added = missing.length
       await repo.worlds.update(world.id, { days: next })
       toast.success(`Added ${added} day${added === 1 ? '' : 's'} to Tasks`)
     } catch (e) {

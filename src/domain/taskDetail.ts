@@ -41,6 +41,48 @@ export async function nextTaskRef(): Promise<string> {
   return `${REF_PREFIX}-${value}`
 }
 
+/**
+ * Reserves `count` consecutive references at once, for creating many tasks in
+ * one go. Signed in that is one request rather than one per task.
+ */
+export async function nextTaskRefs(count: number): Promise<string[]> {
+  if (count <= 0) return []
+  if (backendMode() === 'server') {
+    const res = await fetch('/api/counter/taskRef', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ count }),
+    })
+    if (!res.ok) throw new Error(`Could not allocate task references: ${res.status}`)
+    const { value } = (await res.json()) as { value: number }
+    return Array.from({ length: count }, (_, i) => `${REF_PREFIX}-${value - count + 1 + i}`)
+  }
+
+  if (!isBrowser) return Array.from({ length: count }, (_, i) => `${REF_PREFIX}-${i + 1}`)
+  const db = getDb()
+  let last = 0
+  await db.transaction('rw', db.counters, async () => {
+    const row = await db.counters.get(REF_COUNTER)
+    last = (row?.value ?? 0) + count
+    await db.counters.put({ id: REF_COUNTER, value: last })
+  })
+  return Array.from({ length: count }, (_, i) => `${REF_PREFIX}-${last - count + 1 + i}`)
+}
+
+/** Creates many tasks in one batch, each with its reference and opening history line. */
+export async function createTasks(
+  data: Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'ref'>[],
+): Promise<Task[]> {
+  const refs = await nextTaskRefs(data.length)
+  const tasks = await repo.tasks.createMany(data.map((d, i) => ({ ...d, ref: refs[i] })))
+  const at = now()
+  await repo.taskActivity.createMany(
+    tasks.map((t) => ({ taskId: t.id, kind: 'created' as const, at, from: null, to: t.title })),
+  )
+  return tasks
+}
+
 /** Appends one line to a task's history. */
 export async function logActivity(
   taskId: ID,

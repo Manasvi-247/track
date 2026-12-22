@@ -1,6 +1,6 @@
 import { repo } from '@/lib/repo'
 import type { ID, Task, TaskCategory, TaskCompletion, TaskStatus, TrackerEntry, World, WorldDay } from '@/lib/types'
-import { createTask } from './taskDetail'
+import { createTask, createTasks } from './taskDetail'
 import { setTaskStatusOn } from './today'
 import { problemsByDate, solvedOf } from './worlds'
 
@@ -57,6 +57,19 @@ export async function createDayTask(
 ): Promise<ID> {
   const task = await createTask(dayTaskData(world, day, problems, categoryId))
   return task.id
+}
+
+/**
+ * Creates the tasks for many days in one batch, returning their ids in the
+ * same order. Used when a world is made or its days are first added to Tasks.
+ */
+export async function createDayTasks(
+  world: Pick<World, 'name'>,
+  days: { day: WorldDay; problems: number }[],
+  categoryId: ID,
+): Promise<ID[]> {
+  const tasks = await createTasks(days.map(({ day, problems }) => dayTaskData(world, day, problems, categoryId)))
+  return tasks.map((t) => t.id)
 }
 
 /** Brings an existing day task's title, date and notes in line with its day. */

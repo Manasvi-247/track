@@ -2,9 +2,9 @@ import { repo } from '@/lib/repo'
 import { uuidv7 } from '@/lib/id'
 import type { AccentTone, World } from '@/lib/types'
 import { problemRows, worldColumns, type DraftDay } from './worlds'
-import { createDayTask, removeDayTask } from './worldTasks'
+import { createDayTasks, removeDayTask } from './worldTasks'
 
-const CHUNK = 200
+const CHUNK = 500
 
 /**
  * Creates a world and everything it ties together: a problem tracker with one
@@ -61,11 +61,13 @@ export async function createWorld(input: {
 
   const planDays = days.map(({ problems: _problems, ...d }) => ({ ...d, id: uuidv7() }))
   if (input.withTasks !== false && input.categoryId) {
-    // One at a time: each task takes the next TRK-n reference in order.
-    for (const [i, day] of planDays.entries()) {
-      day.taskId = await createDayTask({ name }, day, days[i].problems.length, input.categoryId)
-      input.onProgress?.(`Adding day tasks ${i + 1}/${planDays.length}…`)
-    }
+    input.onProgress?.(`Adding ${planDays.length} day tasks…`)
+    const ids = await createDayTasks(
+      { name },
+      planDays.map((day, i) => ({ day, problems: days[i].problems.length })),
+      input.categoryId,
+    )
+    planDays.forEach((day, i) => (day.taskId = ids[i]))
   }
 
   return repo.worlds.create({
