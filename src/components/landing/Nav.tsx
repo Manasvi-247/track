@@ -33,9 +33,9 @@ export function Nav() {
     <nav className="pointer-events-none fixed inset-x-0 top-0 z-50 px-5">
       <div
         className={`pointer-events-auto mx-auto flex max-w-[1160px] items-center gap-4 rounded-full
-                    px-3 py-2 transition-all duration-300 ${
+                    px-3 py-2 transition-[margin,background-color,border-color,box-shadow] duration-300 ${
                       scrolled
-                        ? 'mt-3 border border-border bg-surface/80 shadow-card backdrop-blur-xl'
+                        ? 'mt-3 border border-border bg-surface/90 shadow-card backdrop-blur-md'
                         : 'mt-4 border border-transparent'
                     }`}
       >

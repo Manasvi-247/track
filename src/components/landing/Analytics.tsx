@@ -34,7 +34,7 @@ export function Analytics() {
       <Reveal delay={0.08}>
         <p className="mx-auto mt-5 max-w-[52ch] text-center text-[15px] text-muted">
           Every session, every solved problem and every missed day rolls up into charts that tell
-          you the truth — not just the days you felt productive.
+          you the truth, not just the days you felt productive.
         </p>
       </Reveal>
 

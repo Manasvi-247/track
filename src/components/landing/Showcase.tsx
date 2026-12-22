@@ -3,95 +3,49 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { Button } from 'antd'
-import { useScrollProgress } from '@/hooks/useReveal'
 import { formatClock } from '@/lib/date'
+import { Reveal } from './Reveal'
 
 /**
- * The scroll-driven showcase.
+ * The app, laid out as a bento grid: four working cards of different sizes.
  *
- * A tall section holds a sticky stage; scrolling drives the stage from an
- * inset, rounded card out to full bleed. Because the growth is tied to scroll
- * position rather than a timer, the visual tracks the wheel exactly — which,
- * combined with the page's inertial scrolling, is what makes it feel weighted
- * under the cursor in both directions.
+ * It scrolls like the rest of the page — no pinned section, nothing tied to
+ * the wheel — and the cards fade up as the grid comes into view. Two of them
+ * carry the brand gradient so the colour reads as an accent, not a backdrop.
  */
-export function PinnedShowcase() {
-  const { ref, progress } = useScrollProgress<HTMLDivElement>()
-
-  // Grow over the first 62% of the section, then hold at full bleed so the
-  // finished state is legible before the next panel slides up.
-  const t = Math.min(1, progress / 0.62)
-  const eased = 1 - Math.pow(1 - t, 3)
-
-  const scale = 0.66 + 0.34 * eased
-  const radius = 30 - 30 * eased
-  const inset = 24 * (1 - eased)
-
+export function Showcase() {
   return (
-    <section ref={ref} className="relative h-[260vh]">
-      <div className="sticky top-0 flex h-dvh items-center justify-center overflow-hidden px-5">
-        <div
-          className="relative h-full w-full max-w-[1400px] overflow-hidden"
-          style={{
-            transform: `scale(${scale})`,
-            borderRadius: `${radius}px`,
-            marginTop: `${inset}px`,
-            marginBottom: `${inset}px`,
-            background:
-              'linear-gradient(135deg, var(--primary) 0%, var(--grad-p) 34%, var(--grad-b) 68%, var(--grad-g) 100%)',
-            willChange: 'transform',
-          }}
-        >
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(70% 55% at 50% 0%, rgba(255,255,255,.32), transparent 72%)',
-            }}
-          />
-
-          <StageContent reveal={eased} />
-        </div>
+    <section className="mx-auto max-w-[1120px] px-5 pb-10 pt-4 md:pb-16">
+      <div className="grid gap-4 md:grid-cols-3">
+        <Reveal className="md:col-span-2">
+          <StreakStrip />
+        </Reveal>
+        <Reveal delay={0.08} className="md:row-span-2">
+          <LiveTimer />
+        </Reveal>
+        <Reveal delay={0.16}>
+          <TodayList />
+        </Reveal>
+        <Reveal delay={0.24}>
+          <GoalBars />
+        </Reveal>
       </div>
     </section>
   )
 }
 
-/** The app cards riding on the gradient stage; they fade up as it grows. */
-function StageContent({ reveal }: { reveal: number }) {
-  const shown = reveal > 0.42
-  const style = (i: number): React.CSSProperties => ({
-    opacity: shown ? 1 : 0,
-    transform: shown ? 'none' : 'translateY(26px)',
-    transition: `opacity .6s ease ${i * 0.08}s, transform .7s cubic-bezier(.16,1,.3,1) ${i * 0.08}s`,
-  })
+const card = 'h-full rounded-[22px] border border-border bg-surface p-5'
 
-  return (
-    <div className="relative flex h-full items-center justify-center p-5 md:p-10">
-      <div className="grid w-full max-w-[940px] gap-4 md:grid-cols-2 md:items-start">
-        <div className="grid gap-4">
-          <div style={style(0)}>
-            <LiveTimer />
-          </div>
-          <div style={style(2)} className="hidden md:block">
-            <StreakStrip />
-          </div>
-        </div>
-        <div className="grid gap-4 md:mt-10">
-          <div style={style(1)}>
-            <TodayList />
-          </div>
-          <div style={style(3)} className="hidden md:block">
-            <GoalBars />
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-const stageCard = 'rounded-[18px] bg-surface p-4 shadow-[0_24px_50px_-16px_rgba(0,0,0,.4)]'
+/*
+ * The two accent cards. Fixed pastel stops with dark ink rather than theme
+ * variables, so they read the same in light and dark and the text keeps its
+ * contrast on the colour.
+ */
+const INK = '#14263a'
+const gradientCard = (from: string, to: string): React.CSSProperties => ({
+  background: `linear-gradient(140deg, ${from}, ${to})`,
+  color: INK,
+})
 
 function LiveTimer() {
   const [secs, setSecs] = useState(0)
@@ -107,27 +61,33 @@ function LiveTimer() {
   }, [running])
 
   return (
-    <div className={stageCard}>
-      <div className="card-label mb-2.5 flex items-center gap-2">
+    <div
+      className="flex h-full min-h-[260px] flex-col rounded-[22px] p-6"
+      style={gradientCard('#a9d3f2', '#c9bff3')}
+    >
+      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em]">
         <span
-          className={`h-2 w-2 rounded-full bg-info ${running ? 'animate-softPulse' : 'opacity-40'}`}
+          className={`h-2 w-2 rounded-full ${running ? 'animate-softPulse' : 'opacity-40'}`}
+          style={{ background: INK }}
         />
         Focus session
         <span className="flex-1" />
-        <span className="chip bg-info-soft text-info-soft-fg">try it</span>
+        <span className="chip bg-white/55" style={{ color: INK }}>
+          try it
+        </span>
       </div>
-      <div className="tnum text-[40px] font-light leading-none tracking-[-0.03em]">
-        {formatClock(secs)}
+      <div className="flex flex-1 flex-col justify-center py-6">
+        <div className="tnum text-[56px] font-light leading-none tracking-[-0.03em]">
+          {formatClock(secs)}
+        </div>
+        <p className="mt-2 text-[12.5px] opacity-70">It really counts. This is the app's timer.</p>
       </div>
-      <p className="mb-3.5 mt-1.5 text-[11.5px] text-muted">
-        It really counts — this is the app's timer.
-      </p>
       <Button
-        type="primary"
-        size="small"
         shape="round"
         onClick={() => setRunning((r) => !r)}
-        icon={running ? <Pause size={11} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+        icon={running ? <Pause size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
+        className="!self-start !border-0 !font-semibold"
+        style={{ background: INK, color: '#fff' }}
       >
         {running ? 'Pause' : secs > 0 ? 'Resume' : 'Start focus'}
       </Button>
@@ -159,7 +119,7 @@ function TodayList() {
     })
 
   return (
-    <div className={stageCard}>
+    <div className={card}>
       <div className="card-label mb-1.5 flex items-center gap-2">
         Today
         <span className="flex-1" />
@@ -231,7 +191,8 @@ function TodayList() {
 }
 
 function StreakStrip() {
-  const cells = Array.from({ length: 7 * 26 }, (_, i) => {
+  // A year of weeks; the card shows as many as fit, newest on the right.
+  const cells = Array.from({ length: 7 * 52 }, (_, i) => {
     const n = Math.sin(i * 12.9898) * 43758.5453
     const v = n - Math.floor(n)
     const quiet = Math.floor(i / 7) % 7 === 3
@@ -240,19 +201,21 @@ function StreakStrip() {
   })
 
   return (
-    <div className={stageCard}>
-      <div className="card-label mb-2.5 flex items-center gap-2">
+    <div className={card}>
+      <div className="card-label mb-3 flex items-center gap-2">
         Streak
         <span className="flex-1" />
         <span className="chip bg-success-soft text-success-soft-fg">12 days · best 23</span>
       </div>
-      <div
-        className="grid grid-flow-col gap-[3px]"
-        style={{ gridTemplateRows: 'repeat(7, 9px)', gridAutoColumns: '9px' }}
-      >
-        {cells.map((lvl, i) => (
-          <span key={i} className="rounded-[2.5px]" style={{ background: `var(--heat-${lvl})` }} />
-        ))}
+      <div className="flex justify-end overflow-hidden">
+        <div
+          className="grid shrink-0 grid-flow-col gap-[3px]"
+          style={{ gridTemplateRows: 'repeat(7, 10px)', gridAutoColumns: '10px' }}
+        >
+          {cells.map((lvl, i) => (
+            <span key={i} className="rounded-[2.5px]" style={{ background: `var(--heat-${lvl})` }} />
+          ))}
+        </div>
       </div>
       <p className="mt-2.5 text-[11px] text-muted">
         Office days step over the streak instead of breaking it.
@@ -263,24 +226,26 @@ function StreakStrip() {
 
 function GoalBars() {
   const goals = [
-    { label: '300 LeetCode by Dec 31', value: '184 / 300', pct: 61, tone: 'var(--primary)' },
-    { label: 'Finish TUF course', value: '38%', pct: 38, tone: 'var(--info)' },
+    { label: '300 LeetCode by Dec 31', value: '184 / 300', pct: 61 },
+    { label: 'Finish TUF course', value: '38%', pct: 38 },
   ]
   return (
-    <div className={stageCard}>
-      <div className="card-label mb-3 flex items-center gap-2">
+    <div className="h-full rounded-[22px] p-5" style={gradientCard('#f6c3d8', '#f8dc93')}>
+      <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em]">
         Goals
         <span className="flex-1" />
-        <span className="chip bg-success-soft text-success-soft-fg">on pace</span>
+        <span className="chip bg-white/55" style={{ color: INK }}>
+          on pace
+        </span>
       </div>
       {goals.map((g) => (
         <div key={g.label} className="mb-3 last:mb-0">
-          <div className="mb-1.5 flex justify-between text-[12px]">
+          <div className="mb-1.5 flex justify-between text-[12.5px]">
             <b className="font-semibold">{g.label}</b>
-            <span className="text-muted">{g.value}</span>
+            <span className="opacity-70">{g.value}</span>
           </div>
-          <div className="h-[7px] overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full rounded-full" style={{ width: `${g.pct}%`, background: g.tone }} />
+          <div className="h-[7px] overflow-hidden rounded-full bg-white/45">
+            <div className="h-full rounded-full" style={{ width: `${g.pct}%`, background: INK }} />
           </div>
         </div>
       ))}

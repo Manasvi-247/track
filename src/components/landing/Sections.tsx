@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Button } from 'antd'
 import { ArrowRight, ArrowUpRight, BriefcaseBusiness, Clock, Table2 } from 'lucide-react'
 import { DropIn, Popper, Reveal, SplitText } from './Reveal'
+import { FloatingAppPieces, PopHeading } from './CtaExtras'
 
 /**
  * A single word at display scale, punctuated by objects that spring in around
@@ -42,7 +43,7 @@ export function BigWord() {
         </h2>
         <Reveal delay={0.1}>
           <p className="mx-auto mt-6 max-w-[46ch] text-[15px] text-muted md:text-[16.5px]">
-            Not heroics. The whole app is built around showing up again tomorrow — and forgiving
+            Not heroics. The whole app is built around showing up again tomorrow, and forgiving
             the days you genuinely can't.
           </p>
         </Reveal>
@@ -127,16 +128,16 @@ const STATS = [
     pillBg: 'var(--success)',
     pillFg: 'var(--success-fg)',
     rotate: -7,
-    body: 'A full year of effort in one grid. Every square is a day, shaded by how much you put in — so a rough patch is obvious long before it becomes a habit.',
+    body: 'A full year of effort in one grid. Every square is a day, shaded by how much you put in, so a rough patch is obvious long before it becomes a habit.',
     tone: 'var(--success)',
   },
   {
-    value: '0 KB',
-    pill: 'leaves your device',
+    value: '1 file',
+    pill: 'full backup',
     pillBg: 'var(--info)',
     pillFg: 'var(--info-fg)',
     rotate: 6,
-    body: 'No account, no server, no telemetry. Everything lives in your browser, works on a plane, and exports to a single JSON file whenever you want a backup.',
+    body: 'Sign in and everything syncs to your account, so it is there on any device. Export it all to a single JSON file whenever you want a copy of your own.',
     tone: 'var(--info)',
   },
   {
@@ -145,7 +146,7 @@ const STATS = [
     pillBg: 'var(--primary)',
     pillFg: 'var(--primary-fg)',
     rotate: -5,
-    body: 'Send a hard problem or a note to the revision queue and it comes back on a spaced ladder — right when you were about to forget it.',
+    body: 'Send a hard problem or a note to the revision queue and it comes back on a spaced ladder, right when you were about to forget it.',
     tone: 'var(--primary)',
   },
 ]
@@ -190,43 +191,37 @@ export function StatRows() {
   )
 }
 
+/*
+ * The closing card. One soft two-colour gradient with dark ink, matching the
+ * Focus card in the showcase, rather than the full rainbow wash.
+ */
 export function FinalCta() {
+  const ink = '#14263a'
   return (
     <section id="why" className="mx-auto max-w-[1120px] px-5 pb-8">
       <Reveal>
         <div
-          className="relative overflow-hidden rounded-[26px] px-6 py-16 text-center md:px-16 md:py-24"
-          style={{
-            background:
-              'linear-gradient(135deg, var(--primary) 0%, var(--grad-p) 34%, var(--grad-b) 68%, var(--grad-g) 100%)',
-          }}
+          className="relative rounded-[26px] px-6 py-16 text-center md:px-16 md:py-28 lg:pt-36"
+          style={{ background: 'linear-gradient(140deg, #a9d3f2, #c9bff3)', color: ink }}
         >
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(60% 60% at 50% 0%, rgba(255,255,255,.3), transparent 70%)',
-            }}
+          <FloatingAppPieces />
+          <PopHeading
+            text="Your whole plan, in one place."
+            className="display relative mx-auto max-w-[20ch] text-[34px] md:text-[58px]"
           />
-          <div className="relative">
-            <h2 className="display mx-auto max-w-[20ch] text-[34px] text-white md:text-[58px]">
-              Built for one person: you.
-            </h2>
-            <p className="mx-auto mt-5 max-w-[48ch] text-[14.5px] text-white/85 md:text-[16px]">
-              No teams, no seats, no sync conflicts. Open it and start tracking.
-            </p>
-            <Link href="/app" className="mt-9 inline-block">
-              <Button
-                size="large"
-                shape="round"
-                className="!h-[48px] !border-white/70 !bg-transparent !px-9 !font-semibold !text-white
-                           hover:!border-white hover:!bg-white/10"
-              >
-                Open the app <ArrowRight size={15} className="ml-1 inline" />
-              </Button>
-            </Link>
-          </div>
+          <p className="relative mx-auto mt-5 max-w-[48ch] text-[14.5px] opacity-75 md:text-[16px]">
+            Tasks, focus, trackers and deadlines, synced to your account. Open it and start.
+          </p>
+          <Link href="/app" className="relative mt-9 inline-block">
+            <Button
+              size="large"
+              shape="round"
+              className="!h-[48px] !border-0 !px-9 !font-semibold hover:!opacity-90"
+              style={{ background: ink, color: '#fff' }}
+            >
+              Open the app <ArrowRight size={15} className="ml-1 inline" />
+            </Button>
+          </Link>
         </div>
       </Reveal>
     </section>
@@ -247,7 +242,7 @@ export function Footer() {
           Why Trackr
         </a>
         <span className="flex-1" />
-        <span className="text-muted">Trackr — plan it, track it, actually do it.</span>
+        <span className="text-muted">Trackr: plan it, track it, actually do it.</span>
       </div>
     </footer>
   )

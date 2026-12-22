@@ -6,9 +6,9 @@ import Lenis from 'lenis'
 /**
  * Weighted, inertial scrolling.
  *
- * The wheel drives a velocity that eases out rather than snapping to a new
- * offset, which is what gives the page its heavy, physical feel — especially
- * scrolling back up. Disabled outright when the OS asks for reduced motion,
+ * The wheel eases towards its target rather than snapping to a new offset,
+ * which takes the steps out of mouse-wheel scrolling without the page
+ * drifting on after you stop. Disabled outright when the OS asks for reduced motion,
  * since smooth-scroll hijacking is a common motion-sickness trigger.
  */
 export function useSmoothScroll(enabled = true) {
@@ -17,12 +17,14 @@ export function useSmoothScroll(enabled = true) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const lenis = new Lenis({
-      duration: 1.35,
-      // Exponential ease-out: fast pickup, long glide.
-      easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      // Each frame closes about an eighth of the gap to the target: responsive
+      // on the first tick of the wheel, then a short glide, rather than a
+      // fixed-length ease that keeps moving after you have stopped.
+      lerp: 0.12,
       smoothWheel: true,
-      wheelMultiplier: 0.9,
-      touchMultiplier: 1.6,
+      wheelMultiplier: 1,
+      // Touch keeps the device's own momentum, which already feels native.
+      syncTouch: false,
     })
 
     let frame = requestAnimationFrame(function raf(time: number) {
