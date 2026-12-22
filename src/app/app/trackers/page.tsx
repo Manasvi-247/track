@@ -7,9 +7,16 @@ import { CsvImportModal } from '@/components/trackers/CsvImportModal'
 import { parseCsv } from '@/domain/csvImport'
 import { Page } from '@/components/AppShell'
 import { TrackerGrid } from '@/components/trackers/TrackerGrid'
+import { TrackerDayFilter } from '@/components/trackers/TrackerDayFilter'
 import { TrackerCharts } from '@/components/trackers/TrackerCharts'
 import { ColumnManager } from '@/components/trackers/ColumnManager'
-import { useSettings, useTablesLoaded, useTrackerEntries, useTrackers } from '@/hooks/useData'
+import {
+  useSettings,
+  useTablesLoaded,
+  useTrackerEntries,
+  useTrackers,
+  useWorlds,
+} from '@/hooks/useData'
 import { SkeletonLine, TableSkeleton } from '@/components/Skeletons'
 import { repo } from '@/lib/repo'
 import { useToast } from '@/hooks/useToast'
@@ -19,8 +26,24 @@ import {
   type TrackerPreset,
 } from '@/domain/trackers'
 import { TONE_VAR } from '@/domain/categories'
+import {
+  dayLabel,
+  dayOptions,
+  parseDayParam,
+  solvedColumn,
+  solvedSummary,
+} from '@/domain/trackerDays'
 import { addDaysISO, today } from '@/lib/date'
-import type { AccentTone, TrackerEntry } from '@/lib/types'
+import type { AccentTone, ISODate, TrackerEntry } from '@/lib/types'
+
+/** Keep the open tracker and day in the address bar, so a link reopens them. */
+function writeUrl(trackerId: string | null, day: ISODate | null) {
+  const url = new URL(window.location.href)
+  if (trackerId) url.searchParams.set('t', trackerId)
+  if (day) url.searchParams.set('day', day)
+  else url.searchParams.delete('day')
+  window.history.replaceState(window.history.state, '', url)
+}
 
 /**
  * Trackers.
@@ -32,6 +55,7 @@ import type { AccentTone, TrackerEntry } from '@/lib/types'
 export default function TrackersPage() {
   const trackers = useTrackers()
   const allEntries = useTrackerEntries()
+  const worlds = useWorlds()
   const loaded = useTablesLoaded('trackers', 'trackerEntries')
   const settings = useSettings()
   const toast = useToast()
@@ -54,6 +78,36 @@ export default function TrackersPage() {
   const entries = useMemo(
     () => allEntries.filter((e) => e.trackerId === activeId),
     [allEntries, activeId],
+  )
+
+  // One day's rows, or every row. A link (a world's, say) opens a day with ?day=.
+  const [day, setDay] = useState<ISODate | null>(null)
+  useEffect(() => {
+    setDay(parseDayParam(new URLSearchParams(window.location.search).get('day')))
+  }, [])
+
+  function chooseDay(next: ISODate | null) {
+    setDay(next)
+    writeUrl(activeId, next)
+  }
+
+  const todayDate = today(settings.dayStartHour)
+  // A tracker that is a world's problem list names its days after the plan.
+  const world = useMemo(
+    () =>
+      worlds.find((w) => w.trackerId === activeId && !w.archived) ??
+      worlds.find((w) => w.trackerId === activeId) ??
+      null,
+    [worlds, activeId],
+  )
+  const options = useMemo(() => dayOptions(entries, world, day), [entries, world, day])
+  const dayEntries = useMemo(
+    () => (day ? entries.filter((e) => e.date === day) : entries),
+    [entries, day],
+  )
+  const daySummary = useMemo(
+    () => (day && active ? solvedSummary(dayEntries, solvedColumn(active, world)) : null),
+    [day, active, dayEntries, world],
   )
 
   const fileInput = useRef<HTMLInputElement>(null)
@@ -146,7 +200,12 @@ export default function TrackersPage() {
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <Segmented
               value={activeId ?? undefined}
-              onChange={(v) => setActiveId(v as string)}
+              onChange={(v) => {
+                // Another tracker has other days; start it unfiltered.
+                setActiveId(v as string)
+                setDay(null)
+                writeUrl(v as string, null)
+              }}
               options={trackers.map((t) => ({
                 value: t.id,
                 label: (
@@ -161,6 +220,15 @@ export default function TrackersPage() {
               }))}
             />
             <span className="flex-1" />
+            {active && entries.length > 0 && (
+              <TrackerDayFilter
+                options={options}
+                value={day}
+                todayDate={todayDate}
+                summary={daySummary}
+                onChange={chooseDay}
+              />
+            )}
             {active && (
               <Popconfirm
                 title={`Delete “${active.name}”?`}
@@ -181,7 +249,23 @@ export default function TrackersPage() {
 
           {active && (
             <>
-              <TrackerGrid tracker={active} entries={entries} onRevise={sendToRevision} />
+              <TrackerGrid
+                tracker={active}
+                entries={dayEntries}
+                onRevise={sendToRevision}
+                rowDate={day ?? undefined}
+                emptyMessage={
+                  day ? (
+                    <>
+                      Nothing logged for {dayLabel(day, world)}.{' '}
+                      <button className="font-medium text-foreground underline" onClick={() => chooseDay(null)}>
+                        Show all days
+                      </button>{' '}
+                      or add a row for this day.
+                    </>
+                  ) : undefined
+                }
+              />
               <TrackerCharts tracker={active} entries={entries} />
               <ColumnManager
                 tracker={active}
